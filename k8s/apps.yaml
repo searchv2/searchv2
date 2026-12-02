@@ -65,6 +65,8 @@ spec:
           value: '10000'
         - name: SEARCH_DB_CONNECTION
           value: Host=postgresql-db.database.svc.cluster.local;Port=5432;Database=searchengine;Username=searcher;Gss Encryption Mode=Disable
+        - name: SEARCH_DB_SHARD_HOSTS
+          value: postgresql-db.database.svc.cluster.local,postgresql-shard-1.database.svc.cluster.local
         - name: SEARCH_DB_PASSWORD
           valueFrom:
             secretKeyRef:

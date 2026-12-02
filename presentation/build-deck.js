@@ -1,5 +1,6 @@
-// Builds searchv2-exam.pptx. Run:  NODE_PATH=<dir with pptxgenjs>/node_modules node build-deck.js
+// Builds searchv2-exam.pptx (Danish text, Risograph Print style). Run:  NODE_PATH=<dir with pptxgenjs>/node_modules node build-deck.js
 // (npm install pptxgenjs somewhere first; PPTX_SKILL_DIR points at the pptx skill that provides apply_theme.js)
+// Fonts: Bebas Neue (titles) and Space Mono (captions) are free Google Fonts; install them to see the intended look.
 const pptxgen = require('pptxgenjs');
 const fs = require('fs');
 const path = require('path');
@@ -12,52 +13,80 @@ const TERM = path.join(__dirname, 'terminal') + '/';
 const UML = path.join(__dirname, '..', 'uml') + '/';
 const OUT = path.join(__dirname, 'searchv2-exam.pptx');
 
-// ---------- theme ----------
+// ---------- theme: Risograph Print (aged paper, riso red / blue / yellow, multiply overlaps) ----------
+const RED = 'E8344A', BLUE = '0D5C9E', YELLOW = 'F5D020', PAPER = 'F7F2E8', INK = '25222B';
 const THEME = {
-  name: 'SearchV2 Exam',
-  headFontFace: 'Cambria',
+  name: 'SearchV2 Exam Riso',
+  headFontFace: 'Bebas Neue',
   bodyFontFace: 'Calibri',
   colors: {
-    dk1: '13222D', lt1: 'FFFFFF', dk2: '1E3B4C', lt2: 'EDF1F3',
-    accent1: '178FA3', accent2: 'F2A93B', accent3: '4D7EA8',
-    accent4: '3E9E78', accent5: 'D4574E', accent6: '8A6BBE',
-    hlink: '178FA3', folHlink: '8A6BBE',
+    dk1: INK, lt1: PAPER, dk2: '5B5560', lt2: 'EDE4D0',
+    accent1: BLUE, accent2: YELLOW, accent3: '6E3F8F', // purple = red + blue
+    accent4: '2E8B57', accent5: RED, accent6: 'EE7A2A', // green = blue + yellow, orange = red + yellow
+    hlink: BLUE, folHlink: '6E3F8F',
   },
 };
 const HEX = THEME.colors;
+const CARD = 'FCFAF4'; // lighter paper for cards and frames
+const MONO = 'Space Mono';
 
 const pres = new pptxgen();
 pres.layout = 'LAYOUT_WIDE'; // 13.33 x 7.5 in
 pres.theme = { headFontFace: THEME.headFontFace, bodyFontFace: THEME.bodyFontFace };
-pres.title = 'SearchV2: architecture principles in practice';
+pres.title = 'SearchV2: arkitekturprincipper i praksis';
 pres.author = 'Mikkel Vinther';
-pres.subject = 'Exam presentation, Arkitekturprincipper i praksis';
+pres.subject = 'Eksamensoplæg, Arkitekturprincipper i praksis';
 const C = pres.SchemeColor;
+
+// ---------- riso decoration ----------
+// Multiply blend is not available in PPTX, so each ink circle is semi-transparent: overlaps darken into the secondary colours.
+function blob(s, x, y, d, color, transparency, name) {
+  s.addShape(pres.ShapeType.ellipse, { x, y, w: d, h: d, fill: { color, transparency: transparency == null ? 35 : transparency }, line: { color, width: 0, transparency: 100 }, objectName: name || 'Riso circle' });
+}
+function rivoCluster(s, x, y, d, tr) {
+  blob(s, x, y, d, RED, tr, 'Riso red');
+  blob(s, x + d * 0.5, y, d, BLUE, tr, 'Riso blue');
+  blob(s, x + d * 0.25, y + d * 0.45, d, YELLOW, tr, 'Riso yellow');
+}
+// Title with a ghost copy behind it: a red copy at 25 % shifted a few points, like a registration error.
+function ghost(s, str, x, y, w, h, size, o) {
+  s.addText(str, Object.assign({ x: x + 0.05, y: y + 0.05, w, h, isTextBox: true, margin: 0, fontFace: THEME.headFontFace, fontSize: size, charSpacing: 4, color: RED, transparency: 75, valign: 'middle', objectName: 'Ghost title' }, o));
+}
+const onFill = c => (c === C.accent2 ? C.text1 : C.background1); // text colour on a filled shape
+const inkOf = c => (c === C.accent2 ? C.accent6 : c); // yellow is unreadable as text on paper
 
 // ---------- layouts ----------
 pres.defineSlideMaster({
   title: 'TITLE',
-  background: { color: HEX.dk1 },
+  background: { color: PAPER },
   objects: [
-    { placeholder: { options: { name: 'title', type: 'title', x: 0.8, y: 1.7, w: 11.7, h: 1.9, fontSize: 48, bold: true, color: C.background1, margin: 0, align: 'left', valign: 'bottom' }, text: '' } },
-    { placeholder: { options: { name: 'subtitle', type: 'body', x: 0.8, y: 3.85, w: 11.0, h: 1.1, fontSize: 22, color: C.background2, margin: 0, align: 'left', valign: 'top' }, text: '' } },
+    { placeholder: { options: { name: 'title', type: 'title', x: 0.8, y: 0.55, w: 11.7, h: 1.3, fontSize: 58, charSpacing: 4, bold: false, color: C.text1, margin: 0, align: 'center', valign: 'middle' }, text: '' } },
+    { placeholder: { options: { name: 'subtitle', type: 'body', x: 1.5, y: 2.05, w: 10.3, h: 0.8, fontSize: 18, color: C.text2, margin: 0, align: 'center', valign: 'top' }, text: '' } },
+  ],
+});
+pres.defineSlideMaster({
+  title: 'CLOSING',
+  background: { color: PAPER },
+  objects: [
+    { placeholder: { options: { name: 'title', type: 'title', x: 0.8, y: 0.55, w: 11.7, h: 1.3, fontSize: 58, charSpacing: 4, bold: false, color: C.text1, margin: 0, align: 'left', valign: 'middle' }, text: '' } },
+    { placeholder: { options: { name: 'body', type: 'body', x: 0.8, y: 2.0, w: 8.0, h: 3.6, fontSize: 18, color: C.text1, margin: 0, align: 'left', valign: 'top' }, text: '' } },
   ],
 });
 pres.defineSlideMaster({
   title: 'SECTION',
-  background: { color: HEX.dk2 },
+  background: { color: PAPER },
   objects: [
-    { placeholder: { options: { name: 'title', type: 'title', x: 0.8, y: 2.5, w: 11.7, h: 1.4, fontSize: 44, bold: true, color: C.background1, margin: 0, align: 'left', valign: 'bottom' }, text: '' } },
-    { placeholder: { options: { name: 'body', type: 'body', x: 0.8, y: 4.1, w: 10.5, h: 1.2, fontSize: 20, color: C.background2, margin: 0, align: 'left', valign: 'top' }, text: '' } },
+    { placeholder: { options: { name: 'title', type: 'title', x: 0.8, y: 2.3, w: 7.0, h: 1.6, fontSize: 56, charSpacing: 4, bold: false, color: C.text1, margin: 0, align: 'left', valign: 'bottom' }, text: '' } },
+    { placeholder: { options: { name: 'body', type: 'body', x: 0.8, y: 4.2, w: 6.6, h: 1.4, fontSize: 18, color: C.text2, margin: 0, align: 'left', valign: 'top' }, text: '' } },
   ],
 });
 pres.defineSlideMaster({
   title: 'CONTENT',
-  background: { color: HEX.lt1 },
-  slideNumber: { x: 12.15, y: 7.02, w: 0.6, h: 0.3, fontSize: 10, color: C.text2, align: 'right' },
+  background: { color: PAPER },
+  slideNumber: { x: 12.15, y: 7.04, w: 0.6, h: 0.3, fontSize: 9, fontFace: MONO, color: C.text2, align: 'right' },
   objects: [
-    { placeholder: { options: { name: 'title', type: 'title', x: 0.6, y: 0.3, w: 12.1, h: 0.85, fontSize: 30, bold: true, color: C.text1, margin: 0, align: 'left', valign: 'middle' }, text: '' } },
-    { text: { text: 'SearchV2 · architecture principles in practice', options: { x: 0.6, y: 7.02, w: 7, h: 0.3, fontSize: 10, color: C.text2, margin: 0 } } },
+    { placeholder: { options: { name: 'title', type: 'title', x: 0.6, y: 0.3, w: 10.9, h: 0.85, fontSize: 34, charSpacing: 4, bold: false, color: C.text1, margin: 0, align: 'left', valign: 'middle' }, text: '' } },
+    { text: { text: 'SearchV2 · arkitekturprincipper i praksis', options: { x: 0.6, y: 7.04, w: 7, h: 0.3, fontSize: 9, fontFace: MONO, color: C.text2, margin: 0 } } },
   ],
 });
 
@@ -72,14 +101,22 @@ function newSection(title) { section = title; pres.addSection({ title }); }
 
 function content(title, notes) {
   const s = pres.addSlide({ masterName: 'CONTENT', sectionTitle: section });
-  s.addText(title, { placeholder: 'title' });
+  rivoCluster(s, 11.8, 0.2, 0.7, 40);
+  const t = title.toUpperCase();
+  ghost(s, t, 0.6, 0.3, 10.9, 0.85, 34);
+  s.addText(t, { placeholder: 'title' });
   if (notes) s.addNotes(notes);
   return s;
 }
 
 function divider(title, body, notes) {
   const s = pres.addSlide({ masterName: 'SECTION', sectionTitle: section });
-  s.addText(title, { placeholder: 'title' });
+  blob(s, 8.0, 1.0, 3.9, RED, 35, 'Riso red');
+  blob(s, 10.1, 1.0, 3.9, BLUE, 35, 'Riso blue');
+  blob(s, 9.05, 2.9, 3.9, YELLOW, 35, 'Riso yellow');
+  const t = title.toUpperCase();
+  ghost(s, t, 0.8, 2.3, 7.0, 1.6, 56, { valign: 'bottom' });
+  s.addText(t, { placeholder: 'title' });
   s.addText(body, { placeholder: 'body' });
   if (notes) s.addNotes(notes);
   return s;
@@ -104,7 +141,7 @@ function bullets(s, items, o) {
   text(s, runs, Object.assign({ fontSize: 16, paraSpaceAfter: 8 }, o));
 }
 
-// Picture fitted into a box, centred, on a white frame with a soft shadow.
+// Picture fitted into a box, centred, on a paper frame with an offset blue "misprint" behind it.
 function pic(s, file, x, y, w, h, o) {
   const { w: iw, h: ih } = pngSize(file);
   const ar = iw / ih;
@@ -112,9 +149,13 @@ function pic(s, file, x, y, w, h, o) {
   if (ph > h) { ph = h; pw = h * ar; }
   const px = x + (w - pw) / 2, py = y + (h - ph) / 2;
   s.addShape(pres.ShapeType.rect, {
+    x: px - 0.05 + 0.07, y: py - 0.05 + 0.07, w: pw + 0.1, h: ph + 0.1,
+    fill: { color: BLUE, transparency: 65 }, line: { color: BLUE, width: 0, transparency: 100 },
+    objectName: 'Misprint: ' + path.basename(file),
+  });
+  s.addShape(pres.ShapeType.rect, {
     x: px - 0.05, y: py - 0.05, w: pw + 0.1, h: ph + 0.1,
-    fill: { color: C.background1 }, line: { color: 'C9D3D9', width: 0.75 },
-    shadow: { type: 'outer', color: '000000', opacity: 0.18, blur: 6, offset: 2, angle: 90 },
+    fill: { color: CARD }, line: { color: INK, width: 0.75 },
     objectName: 'Frame: ' + path.basename(file),
   });
   s.addImage(Object.assign({ path: file, x: px, y: py, w: pw, h: ph, altText: (o && o.alt) || path.basename(file) }, {}));
@@ -122,46 +163,47 @@ function pic(s, file, x, y, w, h, o) {
 }
 
 function caption(s, str, x, y, w) {
-  text(s, str, { x, y, w, h: 0.4, fontSize: 12, color: C.text2, italic: true });
+  text(s, str, { x, y, w, h: 0.4, fontSize: 10, fontFace: MONO, color: C.text2 });
 }
 
 function card(s, x, y, w, h, title, body, o) {
   o = o || {};
   const accent = o.accent || C.accent1;
-  s.addShape(pres.ShapeType.roundRect, {
-    x, y, w, h, rectRadius: 0.1, fill: { color: o.fill || C.background2 }, line: { color: o.fill || C.background2, width: 0.5 },
+  s.addShape(pres.ShapeType.rect, { x: x + 0.07, y: y + 0.07, w, h, fill: { color: accent, transparency: 45 }, line: { color: accent, width: 0, transparency: 100 }, objectName: 'Misprint: ' + title });
+  s.addShape(pres.ShapeType.rect, {
+    x, y, w, h, fill: { color: o.fill || CARD }, line: { color: INK, width: 0.75 },
     objectName: 'Card: ' + title,
   });
-  s.addShape(pres.ShapeType.ellipse, { x: x + 0.2, y: y + 0.2, w: 0.22, h: 0.22, fill: { color: accent }, line: { color: accent, width: 0.5 }, objectName: 'Dot: ' + title });
+  s.addShape(pres.ShapeType.ellipse, { x: x + 0.2, y: y + 0.2, w: 0.22, h: 0.22, fill: { color: accent, transparency: 15 }, line: { color: accent, width: 0, transparency: 100 }, objectName: 'Dot: ' + title });
   text(s, title, { x: x + 0.55, y: y + 0.14, w: w - 0.75, h: 0.36, fontSize: 16, bold: true, valign: 'middle' });
   text(s, body, { x: x + 0.25, y: y + 0.62, w: w - 0.5, h: h - 0.75, fontSize: o.size || 14, color: C.text1 });
 }
 
 function stat(s, x, y, w, value, label, accent, size) {
-  text(s, value, { x, y, w, h: 0.9, fontSize: size || 44, bold: true, color: accent || C.accent1, fontFace: THEME.headFontFace, valign: 'bottom' });
+  text(s, value, { x, y, w, h: 0.9, fontSize: Math.round((size || 44) * 1.2), color: inkOf(accent || C.accent1), fontFace: THEME.headFontFace, charSpacing: 2, valign: 'bottom' });
   text(s, label, { x, y: y + 0.95, w, h: 0.6, fontSize: 14, color: C.text2 });
 }
 
 function chip(s, x, y, w, str, color) {
   s.addText(str, {
     shape: pres.ShapeType.roundRect, rectRadius: 0.16, x, y, w, h: 0.38, isTextBox: true, margin: 0,
-    fill: { color }, color: C.background1, fontSize: 13, bold: true, align: 'center', valign: 'middle', objectName: 'Chip: ' + str,
+    fill: { color }, color: onFill(color), fontSize: 13, bold: true, align: 'center', valign: 'middle', objectName: 'Chip: ' + str,
   });
 }
 
 function node(s, x, y, w, h, str, o) {
   o = o || {};
   s.addText(str, {
-    shape: pres.ShapeType.roundRect, rectRadius: 0.08, x, y, w, h, isTextBox: true, margin: 0.06,
-    fill: { color: o.fill || C.background1 }, line: { color: o.line || C.text2, width: o.dashed ? 1 : 1.25, dashType: o.dashed ? 'dash' : 'solid' },
+    shape: pres.ShapeType.roundRect, rectRadius: 0.06, x, y, w, h, isTextBox: true, margin: 0.06,
+    fill: { color: o.fill || CARD }, line: { color: o.line || INK, width: o.dashed ? 1 : 1.25, dashType: o.dashed ? 'dash' : 'solid' },
     color: o.color || C.text1, fontSize: o.size || 13, bold: !!o.bold, align: 'center', valign: 'middle',
     objectName: 'Node: ' + String(str).split('\n')[0],
   });
 }
 
 function zone(s, x, y, w, h, label, fill) {
-  s.addShape(pres.ShapeType.roundRect, { x, y, w, h, rectRadius: 0.12, fill: { color: fill || C.background2 }, line: { color: 'D3DCE1', width: 0.75 }, objectName: 'Zone: ' + label });
-  text(s, label, { x: x + 0.18, y: y + 0.08, w: w - 0.36, h: 0.3, fontSize: 12, bold: true, color: C.text2 });
+  s.addShape(pres.ShapeType.rect, { x, y, w, h, fill: { color: fill || C.background2 }, line: { color: 'B9AE96', width: 0.75, dashType: 'dash' }, objectName: 'Zone: ' + label });
+  text(s, label, { x: x + 0.18, y: y + 0.08, w: w - 0.36, h: 0.3, fontSize: 10, fontFace: MONO, bold: true, color: C.text2 });
 }
 
 // Arrow from (x1,y1) to (x2,y2); only horizontal or vertical, pointing right or down unless flipped.
@@ -170,557 +212,715 @@ function arrow(s, x1, y1, x2, y2, label, o) {
   const w = Math.abs(x2 - x1), h = Math.abs(y2 - y1);
   s.addShape(pres.ShapeType.line, {
     x: Math.min(x1, x2), y: Math.min(y1, y2), w, h, flipH: x2 < x1, flipV: y2 < y1,
-    line: { color: o.color || C.text2, width: 1.75, endArrowType: 'triangle', dashType: o.dashed ? 'dash' : 'solid' },
+    line: { color: o.color || INK, width: 1.75, endArrowType: 'triangle', dashType: o.dashed ? 'dash' : 'solid' },
     objectName: 'Arrow' + (label ? ': ' + label : ''),
   });
   if (label) {
     const horizontal = h < w;
-    text(s, label, { x: horizontal ? Math.min(x1, x2) - 0.2 : x1 + 0.08, y: horizontal ? y1 - 0.34 : Math.min(y1, y2) + h / 2 - 0.12, w: horizontal ? w + 0.4 : 1.4, h: 0.26, fontSize: 11, color: C.text2, align: horizontal ? 'center' : 'left' });
+    text(s, label, { x: horizontal ? Math.min(x1, x2) - 0.2 : x1 + 0.08, y: horizontal ? y1 - 0.34 : Math.min(y1, y2) + h / 2 - 0.12, w: horizontal ? w + 0.4 : 1.4, h: 0.26, fontSize: 10, fontFace: MONO, color: C.text2, align: horizontal ? 'center' : 'left' });
   }
 }
 
 function table(s, header, rows, o) {
-  const hdr = header.map(h => ({ text: h, options: { bold: true, color: C.background1, fill: { color: C.text2 }, fontSize: o.fontSize || 13 } }));
+  const hdr = header.map(h => ({ text: h, options: { bold: true, color: C.background1, fill: { color: BLUE }, fontSize: o.fontSize || 13 } }));
   const body = rows.map((r, i) => r.map((c, j) => ({
     text: c,
-    options: { fill: { color: i % 2 ? C.background1 : C.background2 }, color: C.text1, fontSize: o.fontSize || 13, bold: j === 0 && !o.noBoldFirst },
+    options: { fill: { color: i % 2 ? CARD : HEX.lt2 }, color: C.text1, fontSize: o.fontSize || 13, bold: j === 0 && !o.noBoldFirst },
   })));
   s.addTable([hdr].concat(body), {
     x: o.x, y: o.y, w: o.w, colW: o.colW, rowH: o.rowH, valign: 'middle', margin: [0.04, 0.1, 0.04, 0.1],
-    border: { type: 'solid', color: 'D5DDE2', pt: 0.75 }, autoPage: false,
+    border: { type: 'solid', color: 'CFC5AD', pt: 0.75 }, autoPage: false,
   });
 }
 
+// Terminal output stays on a solid block of black ink in Courier New (monospace columns must line up on any machine).
 function terminal(s, str, x, y, w, h, size) {
   s.addText(str, {
-    shape: pres.ShapeType.roundRect, rectRadius: 0.08, x, y, w, h, isTextBox: true, margin: 0.15, valign: 'top',
-    fill: { color: C.text1 }, color: C.background2, fontFace: 'Courier New', fontSize: size || 12, objectName: 'Terminal',
+    shape: pres.ShapeType.rect, x, y, w, h, isTextBox: true, margin: 11, valign: 'top',
+    fill: { color: C.text1 }, color: PAPER, fontFace: 'Courier New', fontSize: size || 12, objectName: 'Terminal',
   });
 }
 const termFile = f => fs.readFileSync(TERM + f, 'utf8').trimEnd();
 
 const chartBase = {
-  catAxisLabelColor: '4B5B66', valAxisLabelColor: '4B5B66', catAxisLabelFontSize: 12, valAxisLabelFontSize: 12,
-  catAxisLabelFontFace: '+mn-lt', valAxisLabelFontFace: '+mn-lt', valGridLine: { color: 'D8E0E5', size: 0.5 }, catGridLine: { style: 'none' },
-  dataLabelFontSize: 12, dataLabelFontFace: '+mn-lt', dataLabelColor: '13222D', legendFontSize: 12, legendFontFace: '+mn-lt', legendColor: '4B5B66',
-  showTitle: true, titleFontSize: 14, titleColor: '13222D', titleFontFace: '+mn-lt',
+  catAxisLabelColor: '4B4650', valAxisLabelColor: '4B4650', catAxisLabelFontSize: 12, valAxisLabelFontSize: 12,
+  catAxisLabelFontFace: '+mn-lt', valAxisLabelFontFace: '+mn-lt', valGridLine: { color: 'DDD3BE', size: 0.5 }, catGridLine: { style: 'none' },
+  dataLabelFontSize: 12, dataLabelFontFace: '+mn-lt', dataLabelColor: INK, legendFontSize: 12, legendFontFace: '+mn-lt', legendColor: '4B4650',
+  showTitle: true, titleFontSize: 14, titleColor: INK, titleFontFace: '+mn-lt',
 };
 
 // ======================================================================
-// PART 1: the presentation (5-10 minutes)
+// DEL 1: oplægget (5-10 minutter)
 // ======================================================================
-newSection('Presentation');
+newSection('Oplæg');
 
-// 1 Title
+// 1 Titel
 {
   const s = pres.addSlide({ masterName: 'TITLE', sectionTitle: section });
-  s.addText('Architecture principles in practice', { placeholder: 'title' });
-  s.addText('SearchV2: an internal search engine that scales out, runs on Kubernetes and watches itself', { placeholder: 'subtitle' });
-  const chips = [['Scale out', HEX.accent1], ['Stateless', HEX.accent3], ['Asynchronous', HEX.accent6], ['Monitored', HEX.accent4], ['Disabled', HEX.accent2]];
-  chips.forEach((c, i) => chip(s, 0.8 + i * 2.2, 5.3, 2.0, c[0], c[1]));
-  text(s, 'Exam presentation · Arkitekturprincipper i praksis · autumn 2026 · Mikkel Vinther', { x: 0.8, y: 6.55, w: 11, h: 0.4, fontSize: 14, color: C.background2 });
-  s.addNotes('Opening (20 s). The exam asks me to present a self-chosen set of architecture principles and show in a working system how they are implemented. I chose the five principles from module 1, and I will show each one in the running system, with numbers, and say what it gains and what it costs.');
+  // The three riso circles in the centre third (multiply look: overlaps turn purple, orange and green).
+  const d = 2.6;
+  blob(s, 4.6, 3.0, d, RED, 30, 'Riso red');
+  blob(s, 6.1, 3.0, d, BLUE, 30, 'Riso blue');
+  blob(s, 5.35, 4.1, d, YELLOW, 30, 'Riso yellow');
+  ghost(s, 'ARKITEKTURPRINCIPPER I PRAKSIS', 0.8, 0.55, 11.7, 1.3, 58, { align: 'center' });
+  s.addText('ARKITEKTURPRINCIPPER I PRAKSIS', { placeholder: 'title' });
+  s.addText('SearchV2: en intern søgemaskine, der scaler ud, kører på Kubernetes og overvåger sig selv', { placeholder: 'subtitle' });
+  text(s, 'SCALE OUT  ·  STATELESS  ·  ASYNCHRONOUS  ·  MONITORED  ·  DISABLED', { x: 0.8, y: 6.55, w: 11.7, h: 0.3, fontSize: 12, fontFace: MONO, bold: true, color: C.text1, align: 'center' });
+  text(s, 'Eksamensoplæg · efterår 2026 · Mikkel Vinther', { x: 0.8, y: 6.95, w: 11.7, h: 0.3, fontSize: 10, fontFace: MONO, color: C.text2, align: 'center' });
+  s.addNotes('Åbning (20 s). Eksamen går ud på at præsentere et selvvalgt sæt arkitekturprincipper og vise i et kørende system, hvordan de er implementeret. Jeg har valgt de fem principper fra modul 1. Jeg viser hvert af dem i det kørende system, med tal, og siger hvad det giver, og hvad det koster.');
 }
 
 // 2 Plan
 {
-  const s = content('The plan for the ten minutes',
-    'The exam is 30 minutes: a 5-10 minute talk, 15-20 minutes of questions, 5 minutes for the grade. This talk is the first block. Every claim has a screenshot or a number behind it, and the backup section has the detail for the questions.');
+  const s = content('Planen for de ti minutter',
+    'Eksamen varer 30 minutter: et oplæg på 5-10 minutter, 15-20 minutters spørgsmål og 5 minutter til karakteren. Dette oplæg er den første blok. Hver påstand har et screenshot eller et tal bag sig, og backup-delen har detaljerne til spørgsmålene.');
   const steps = [
-    ['1', 'The system in one picture', '1 min'],
-    ['2', 'Five principles and where they live', '1 min'],
-    ['3', 'Scale out and stateless: the load test', '2 min'],
-    ['4', 'Design to be disabled: the cache flag', '1.5 min'],
-    ['5', 'Asynchronous design: the indexing pipeline', '2 min'],
-    ['6', 'Monitored: dashboard and alerts', '1 min'],
-    ['7', 'Gain versus cost, then a live demo', '1.5 min'],
+    ['1', 'Systemet på ét billede', '0,5 min'],
+    ['2', 'Tilføjelserne: pipeline og sharded index', '1 min'],
+    ['3', 'Fem principper og hvor de bor', '1 min'],
+    ['4', 'Scale out og stateless: load testen', '1,5 min'],
+    ['5', 'Design to be disabled: cache-flaget', '1 min'],
+    ['6', 'Design to be monitored: dashboard og alerts', '1 min'],
+    ['7', 'Asynchronous design: indexing-pipelinen', '1,5 min'],
+    ['8', 'Database sharding: to shards, hvorfor pr. dokument', '1,5 min'],
+    ['9', 'Gain mod cost, så en live demo', '1 min'],
   ];
+  const stepColors = [C.accent1, C.accent5, C.accent2, C.accent1, C.accent5, C.accent2, C.accent1, C.accent5, C.accent2];
   steps.forEach((st, i) => {
-    const y = 1.5 + i * 0.72;
-    s.addShape(pres.ShapeType.ellipse, { x: 0.6, y, w: 0.5, h: 0.5, fill: { color: C.accent1 }, line: { color: C.accent1, width: 0.5 }, objectName: 'Step ' + st[0] });
-    text(s, st[0], { x: 0.6, y, w: 0.5, h: 0.5, fontSize: 16, bold: true, color: C.background1, align: 'center', valign: 'middle' });
-    text(s, st[1], { x: 1.3, y, w: 5.2, h: 0.5, fontSize: 17, valign: 'middle' });
-    text(s, st[2], { x: 6.4, y, w: 1.0, h: 0.5, fontSize: 15, color: C.text2, valign: 'middle', align: 'right' });
+    const y = 1.45 + i * 0.6;
+    s.addShape(pres.ShapeType.ellipse, { x: 0.6, y, w: 0.5, h: 0.5, fill: { color: stepColors[i], transparency: 10 }, line: { color: stepColors[i], width: 0, transparency: 100 }, objectName: 'Step ' + st[0] });
+    text(s, st[0], { x: 0.6, y, w: 0.5, h: 0.5, fontSize: 16, bold: true, color: onFill(stepColors[i]), align: 'center', valign: 'middle' });
+    text(s, st[1], { x: 1.3, y, w: 5.4, h: 0.5, fontSize: 16, valign: 'middle' });
+    text(s, st[2], { x: 6.55, y, w: 0.95, h: 0.5, fontSize: 11, fontFace: MONO, color: C.text2, valign: 'middle', align: 'right' });
   });
-  card(s, 8.0, 1.5, 4.7, 5.0, 'What the exam asks for',
+  card(s, 8.0, 1.5, 4.7, 5.0, 'Hvad eksamen kræver',
     [
-      { text: 'Present a self-chosen set of principles and show how they are implemented in a working system.', options: { bullet: { indent: 16 }, breakLine: true } },
-      { text: 'Judge the business gain and the cost of each principle in context.', options: { bullet: { indent: 16 }, breakLine: true } },
-      { text: 'Format: 5-10 min talk, 15-20 min questions, 5 min grade; individual, 7-point scale.', options: { bullet: { indent: 16 }, breakLine: true } },
-      { text: 'Course requirements: .NET, x-scale on a container platform, monitoring, performance tests, a z-axis plan for the database, a position on caching, UML diagrams.', options: { bullet: { indent: 16 } } },
+      { text: 'Præsentér et selvvalgt sæt principper og vis, hvordan de er implementeret i et kørende system.', options: { bullet: { indent: 16 }, breakLine: true } },
+      { text: 'Vurdér den forretningsmæssige gain og cost ved hvert princip i konteksten.', options: { bullet: { indent: 16 }, breakLine: true } },
+      { text: 'Form: 5-10 min oplæg, 15-20 min spørgsmål, 5 min karakter; individuelt, 7-trinsskalaen.', options: { bullet: { indent: 16 }, breakLine: true } },
+      { text: 'Kursuskrav: .NET, x-scale på en container-platform, monitoring, performance tests, en z-axis-plan for databasen (her bygget, med to shards), en position om caching, UML-diagrammer.', options: { bullet: { indent: 16 } } },
     ], { size: 14 });
 }
 
-// 3 System overview (drawn)
+// 3 Systemoversigt: C4 container diagram in the course notation (module 11): persons, dashed software-system
+// boundaries, containers with [technology] and a description, arrows labelled with the protocol.
 {
-  const s = content('SearchV2 in one picture',
-    'Left to right on top: a browser calls the Blazor GUI, which calls the stateless search API (two pods), which uses Redis as a cache and PostgreSQL as the index. Bottom: the indexing pipeline, a Job that publishes one message per document to RabbitMQ, tokenizer workers, writer workers, which write to the same PostgreSQL. On the right: observability for everything. Each box is a pod or a group of pods in its own Kubernetes namespace.');
-  zone(s, 0.6, 1.4, 9.3, 1.75, 'Search path (synchronous)');
-  node(s, 0.85, 1.85, 1.35, 0.9, 'Browser');
-  node(s, 2.65, 1.85, 1.75, 0.9, 'Blazor GUI\n(1 pod)', { fill: C.background1 });
-  node(s, 4.85, 1.85, 2.0, 0.9, 'search-api\n(2 pods, stateless)', { line: C.accent1, bold: true });
-  node(s, 7.55, 1.85, 2.1, 0.9, 'Redis cache\n(cache-aside)\n64 MB, LRU', { line: C.accent2, size: 12 });
-  arrow(s, 2.2, 2.3, 2.65, 2.3);
-  arrow(s, 4.4, 2.3, 4.85, 2.3);
-  arrow(s, 6.85, 2.3, 7.55, 2.3);
-  node(s, 2.2, 3.55, 6.6, 0.85, 'PostgreSQL: document, word, occ (the inverted index)\nHelm release, 2 GiB volume, metrics exporter', { line: C.accent3, bold: true, fill: C.background2 });
-  arrow(s, 5.85, 2.75, 5.85, 3.55, 'SQL');
-  zone(s, 0.6, 4.75, 9.3, 2.05, 'Indexing pipeline (asynchronous)');
-  node(s, 0.85, 5.25, 1.6, 1.0, 'indexer Job\n(crawler)', { line: C.accent6, bold: true });
-  node(s, 2.85, 5.45, 1.35, 0.6, 'RabbitMQ\ndiscovered', { fill: C.background2, size: 12 });
-  node(s, 4.6, 5.25, 1.55, 1.0, 'tokenizers\n(×2)', { line: C.accent6, bold: true });
-  node(s, 6.55, 5.45, 1.35, 0.6, 'RabbitMQ\ntokenized', { fill: C.background2, size: 12 });
-  node(s, 8.25, 5.25, 1.45, 1.0, 'writers\n(×2)', { line: C.accent6, bold: true });
-  arrow(s, 2.45, 5.75, 2.85, 5.75);
-  arrow(s, 4.2, 5.75, 4.6, 5.75);
-  arrow(s, 6.15, 5.75, 6.55, 5.75);
-  arrow(s, 7.9, 5.75, 8.25, 5.75);
-  arrow(s, 8.95, 5.25, 8.95, 4.4, 'write');
-  zone(s, 10.2, 1.4, 2.55, 5.4, 'Observability');
-  node(s, 10.4, 1.95, 2.15, 0.75, 'OpenTelemetry\nCollector', { line: C.accent4 });
-  node(s, 10.4, 3.1, 2.15, 0.75, 'Prometheus\n+ 9 alert rules', { line: C.accent4 });
-  node(s, 10.4, 4.25, 2.15, 0.75, 'Loki (logs)', { line: C.accent4 });
-  node(s, 10.4, 5.4, 2.15, 0.75, 'Grafana\ndashboard', { line: C.accent4, bold: true });
-  arrow(s, 11.475, 2.7, 11.475, 3.1);
-  arrow(s, 11.475, 3.85, 11.475, 4.25);
-  arrow(s, 11.475, 5.0, 11.475, 5.4);
-  text(s, 'Apps send metrics and logs here', { x: 10.2, y: 6.2, w: 2.55, h: 0.5, fontSize: 11, color: C.text2, align: 'center' });
+  const s = content('SearchV2 på ét billede (C4)',
+    'Det her er C4 container-diagrammet i samme notation som lærerens diagram fra modul 11: personer, software systems som stiplede rammer, containers med teknologi og ansvar, og pile med protokol. Søgeklienten bruger Blazor GUI\'en, som kalder search-API\'en (to stateless pods). API\'en læser og skriver Redis-cachen i Caching-systemet og læser PostgreSQL-shards i Database-systemet; hver søgning går til begge shards. Indexer-pipelinen (Job, tokenizers og writers) sender beskeder gennem RabbitMQ i Messaging-systemet og skriver til shard, der ejer dokumentet. Applikationerne sender metrics og logs med OpenTelemetry til DevOps-systemet: Prometheus scraper collectoren, Loki får logs, og Grafana forespørger begge, så DevOps-personen kan se dashboardet. Hver ramme er et Kubernetes-namespace. Farver: blå er software-containers, gul er datalagre, lilla er message bus, grøn er observability.');
+  const GREY = '55505C';
+  const lbl = (str, x, y, w, o) => text(s, str, Object.assign({ x, y, w, h: 0.34, fontSize: 9, color: C.text2, align: 'center', valign: 'middle' }, o));
+  const maskLbl = (str, x, y, w) => lbl(str, x, y, w, { fill: { color: PAPER } });
+  const system = (x, y, w, h, name, ns) => {
+    s.addShape(pres.ShapeType.rect, { x, y, w, h, fill: { color: PAPER, transparency: 100 }, line: { color: '7A7380', width: 1.25, dashType: 'dash' }, objectName: 'Software System: ' + name });
+    text(s, name, { x: x + 0.15, y: y + h - 0.5, w: w - 0.3, h: 0.25, fontSize: 11, bold: true, valign: 'middle' });
+    text(s, '[Software System · ' + ns + ']', { x: x + 0.15, y: y + h - 0.27, w: w - 0.3, h: 0.2, fontSize: 8, color: C.text2, valign: 'middle' });
+  };
+  const box = (x, y, w, h, name, tech, desc, fill) => {
+    s.addText([
+      { text: name, options: { bold: true, fontSize: 12, breakLine: true } },
+      { text: '[Container: ' + tech + ']', options: { fontSize: 8.5, breakLine: true } },
+      { text: desc, options: { fontSize: 9.5 } },
+    ], { shape: pres.ShapeType.roundRect, rectRadius: 0.1, x, y, w, h, isTextBox: true, margin: 5, fill: { color: fill }, line: { color: fill, width: 0 }, color: fill === YELLOW ? INK : PAPER, align: 'center', valign: 'middle', objectName: 'Container: ' + name });
+  };
+  const person = (x, y, name, desc) => {
+    s.addShape(pres.ShapeType.ellipse, { x: x + 0.35, y, w: 0.55, h: 0.55, fill: { color: INK }, line: { color: INK, width: 0 }, objectName: 'Person head' });
+    s.addText([
+      { text: name, options: { bold: true, fontSize: 12, breakLine: true } },
+      { text: '[Person]', options: { fontSize: 8.5, breakLine: true } },
+      { text: desc, options: { fontSize: 9 } },
+    ], { shape: pres.ShapeType.roundRect, rectRadius: 0.25, x, y: y + 0.5, w: 1.25, h: 1.1, isTextBox: true, margin: 4, fill: { color: INK }, line: { color: INK, width: 0 }, color: PAPER, align: 'center', valign: 'middle', objectName: 'Person: ' + name });
+  };
+  const seg = (x1, y1, x2, y2, arrow) => s.addShape(pres.ShapeType.line, {
+    x: Math.min(x1, x2), y: Math.min(y1, y2), w: Math.abs(x2 - x1), h: Math.abs(y2 - y1), flipH: x2 < x1, flipV: y2 < y1,
+    line: arrow ? { color: GREY, width: 1.5, endArrowType: 'triangle' } : { color: GREY, width: 1.5 }, objectName: 'Relationship',
+  });
+  const route = (pts, noArrow) => pts.slice(1).forEach((p, i) => seg(pts[i][0], pts[i][1], p[0], p[1], !noArrow && i === pts.length - 2));
+
+  // software systems (namespaces)
+  system(2.5, 1.35, 4.9, 3.4, 'SearchV2 Search Engine', 'searchv2');
+  system(7.9, 1.35, 2.3, 1.5, 'SearchV2 Caching', 'caching');
+  system(7.9, 3.45, 2.3, 1.3, 'SearchV2 Messaging', 'messaging');
+  system(10.5, 1.35, 2.25, 3.4, 'SearchV2 Database', 'database');
+  system(2.5, 5.15, 10.25, 1.8, 'SearchV2 DevOps Infrastructure', 'devops');
+
+  // persons
+  person(0.4, 1.55, 'Search Client', 'Brugere af søgemaskinen');
+  person(0.4, 5.25, 'DevOps', 'Overvåger logs og metrics');
+
+  // containers
+  box(2.65, 1.6, 1.75, 1.0, 'Blazor GUI', 'ASP.NET Blazor Server', 'Søge-GUI, 1 pod', BLUE);
+  box(5.2, 1.6, 2.05, 1.0, 'Search API', 'ASP.NET Core, C#', 'Søger i indexet, 2 pods, stateless', BLUE);
+  box(2.65, 3.05, 4.6, 1.1, 'Indexer pipeline', '.NET: Job + tokenizers ×2 + writers ×2', 'Finder, tokenizer og gemmer dokumenter; hvert trin scales for sig', BLUE);
+  box(8.05, 1.5, 2.0, 0.9, 'Redis', 'Key/value cache', 'Cache-aside, 64 MB, LRU', YELLOW);
+  box(8.05, 3.55, 2.0, 0.7, 'RabbitMQ', 'Message bus', 'discovered, tokenized, failed', HEX.accent3);
+  box(10.65, 1.5, 1.95, 1.0, 'PostgreSQL shard 0', 'Search index', 'Dokumenter efter hash af url', YELLOW);
+  box(10.65, 2.7, 1.95, 1.0, 'PostgreSQL shard 1', 'Search index', 'Index delt på z-axis', YELLOW);
+  box(2.7, 5.35, 1.8, 0.85, 'Grafana', 'Visualization', 'Dashboard over metrics og logs', HEX.accent4);
+  box(5.2, 5.35, 1.8, 0.85, 'Prometheus', 'Time-series DB', '9 alert rules', HEX.accent4);
+  box(7.7, 5.35, 1.8, 0.85, 'OpenTelemetry Collector', 'Telemetry', 'Modtager metrics og logs', HEX.accent4);
+  box(10.2, 5.35, 1.8, 0.85, 'Loki', 'Log aggregation', 'Gemmer logs', HEX.accent4);
+
+  // relationships
+  route([[1.65, 2.3], [2.65, 2.3]]); maskLbl('Bruger\n[HTTP]', 1.75, 1.93, 0.8);
+  route([[4.4, 2.1], [5.2, 2.1]]); lbl('Søger\n[JSON/HTTP]', 4.4, 1.73, 0.8);
+  route([[7.25, 2.0], [8.05, 2.0]]); maskLbl('Cache\n[RESP]', 7.3, 1.63, 0.7);
+  // SQL: API and indexer feed one corridor between the Caching and Messaging systems, then fan out to both shards
+  route([[7.25, 2.45], [7.65, 2.45], [7.65, 3.15], [10.35, 3.15], [10.65, 3.15]]);
+  route([[10.35, 3.15], [10.35, 2.0], [10.65, 2.0]]);
+  route([[7.25, 3.3], [7.65, 3.3], [7.65, 3.15]], true);
+  lbl('SQL, alle shards [Npgsql]', 8.0, 2.87, 2.2);
+  route([[7.25, 3.85], [8.05, 3.85]]); maskLbl('Beskeder\n[AMQP]', 7.3, 3.48, 0.7);
+  route([[7.1, 4.75], [7.1, 4.95], [8.6, 4.95], [8.6, 5.35]]); lbl('Metrics + logs [OTLP/gRPC]', 7.2, 4.78, 2.4, { h: 0.16, align: 'left' });
+  route([[1.65, 5.9], [2.7, 5.9]]); maskLbl('Besøger\n[HTTP]', 1.75, 5.53, 0.8);
+  route([[4.5, 5.78], [5.2, 5.78]]); lbl('Queries\n[PromQL]', 4.5, 5.4, 0.7);
+  route([[7.0, 5.78], [7.7, 5.78]]); lbl('Scraper\n[HTTP]', 7.0, 5.4, 0.7);
+  route([[9.5, 5.78], [10.2, 5.78]]); lbl('Logs\n[OTLP]', 9.5, 5.4, 0.7);
+  route([[3.6, 6.2], [3.6, 6.4], [11.1, 6.4], [11.1, 6.2]]); lbl('Queries logs [LogQL]', 6.0, 6.42, 2.4, { h: 0.18 });
 }
 
-// 4 Principles table
+// 3b Hvad jeg har tilføjet
 {
-  const s = content('Five principles, and the proof I will show',
-    'These are the five principles named in module 1. For each I say where it lives in the system and what proof I have. The next slides take them in turn: scale out and stateless together, then disabled, asynchronous and monitored.');
-  table(s, ['Principle', 'Where it lives', 'Proof in the running system'], [
-    ['Scale out, not up', '2 search-api replicas behind a Service; indexing workers ×N', 'Load test: 556 req/s at 16 workers, 0 errors; reindex 24.6 s with 1+1 workers, 8.4 s with 8+8'],
-    ['Stateless systems', 'The API keeps no state: Redis and PostgreSQL hold it, any pod can answer', 'X-Served-By shows both pods answering; killed pods lose nothing'],
-    ['Asynchronous design', 'Indexing: three stages over RabbitMQ. Search stays synchronous.', 'Worker killed mid-run gives an identical index; a bad message is dead-lettered'],
-    ['Design to be monitored', 'OpenTelemetry to Prometheus, Loki, Grafana; 9 alert rules', 'Dashboard under load; SearchCacheFailing fired when Redis was taken down'],
-    ['Design to be disabled', 'SearchCache feature flag in a ConfigMap', 'Flag flipped with no restart: cache hits dropped to zero'],
-  ], { x: 0.6, y: 1.45, w: 12.13, colW: [2.5, 4.5, 5.13], rowH: [0.45, 0.95, 0.95, 0.95, 0.95, 0.95], fontSize: 14 });
+  const s = content('Hvad jeg har tilføjet til projektet',
+    'Det her er det slide, resten af oplægget hænger på. Ud over kursets grundlag, som er den klonede API, cachen, monitoring og flaget, har jeg tilføjet to ting, som eksamensbeskrivelsen peger på. For det første indexing som en pipeline over en message bus. Indexeren var før én proces, der nummererede dokumenter fra tællere i hukommelsen, så den kunne ikke scales. Nu er den tre trin forbundet af RabbitMQ-køer: et coordinator-Job, tokenizers og writers, som hver scales og fejler for sig. Jeg har målt det: 24,6 sekunder med én tokenizer og én writer, 8,4 med otte og otte, og writers er flaskehalsen. Ovenpå det har jeg lavet en måde at opdatere ét dokument uden fuld reindex. For det andet er databasen sharded på z-axis: indexet ligger i to PostgreSQL-databaser, et dokument går til den shard, dets url hasher til, og API\'en sender hver søgning til begge og merger. Eksamen kræver kun en plan for det; jeg har bygget det. Det er korrekt: de samme dokumenter i én database og i tre shards giver identiske resultater, og på clusteret er søgetotalerne lig summen af shards. Den ærlige cost er, at en fuld reindex er 1,3 til 2,2 gange langsommere. De næste slides tager dem én ad gangen.');
+  card(s, 0.6, 1.4, 4.0, 5.4, '1. Indexing-pipeline',
+    [
+      { text: 'Før: én proces, ids fra hukommelsen, kan ikke scales.', options: { bullet: { indent: 14 }, breakLine: true } },
+      { text: 'Nu: coordinator, tokenizers, writers over RabbitMQ; hvert trin scales for sig; dårlige beskeder dead-letteres.', options: { bullet: { indent: 14 }, breakLine: true } },
+      { text: 'Bevis: med én database 24,6 s (1+1 workers) ned til 8,4 s (8+8); dræbte workers, identisk index.', options: { bullet: { indent: 14 }, breakLine: true } },
+      { text: 'Cost: en broker at drive; writes skal være idempotente.', options: { bullet: { indent: 14 }, breakLine: true } },
+      { text: 'Hvor: indexer/, k8s/indexer.yaml, rabbitmq.yaml', options: { bullet: { indent: 14 } } },
+    ], { accent: HEX.accent6, size: 13 });
+  card(s, 4.85, 1.4, 3.6, 5.4, '2. Opdatering af ét dokument',
+    [
+      { text: 'Før: enhver ændring betød fuld reindex og et tomt index, mens det fyldtes.', options: { bullet: { indent: 14 }, breakLine: true } },
+      { text: 'Nu: submit <path> publicerer én besked eller fjerner en slettet fil; andre dokumenter kan stadig søges.', options: { bullet: { indent: 14 }, breakLine: true } },
+      { text: 'Bevis: unit tests og en PostgreSQL-test, der redigerer og fjerner et dokument.', options: { bullet: { indent: 14 }, breakLine: true } },
+      { text: 'Hvor: DocumentSubmitter.cs, k8s/submit-document.sh', options: { bullet: { indent: 14 } } },
+    ], { accent: HEX.accent2, size: 13 });
+  card(s, 8.7, 1.4, 4.03, 5.4, '3. Sharded index (z-axis)',
+    [
+      { text: 'Før: én PostgreSQL-pod.', options: { bullet: { indent: 14 }, breakLine: true } },
+      { text: 'Nu: to shards; et dokument ligger på den shard, dets url hasher til; hver søgning går til begge og merges.', options: { bullet: { indent: 14 }, breakLine: true } },
+      { text: 'Bevis: 1 database og 3 shards giver identiske resultater; live totaler = sum af shards (9 = 4+5).', options: { bullet: { indent: 14 }, breakLine: true } },
+      { text: 'Cost: fuld reindex 1,3 til 2,2 gange langsommere; hver søgning rammer hver shard.', options: { bullet: { indent: 14 }, breakLine: true } },
+      { text: 'Hvor: ShardedDocumentWriter.cs, ShardedDocumentIndex.cs, ShardRouter.cs', options: { bullet: { indent: 14 } } },
+    ], { accent: HEX.accent3, size: 13 });
+}
+
+// 4 Principtabel
+{
+  const s = content('Fem principper, og beviset jeg viser',
+    'Det er de fem principper fra modul 1, plus z-axis, som kurset også kræver. For hvert siger jeg, hvor det bor i systemet, og hvilket bevis jeg har. De næste slides tager dem i den rækkefølge: scale out og stateless sammen, så disabled, monitored og til sidst asynchronous design og det sharded index, som er de to ting, jeg har tilføjet.');
+  table(s, ['Princip', 'Hvor det bor', 'Bevis i det kørende system'], [
+    ['1  Scale out, not up', '2 search-api replicas bag en Service; indexing-workers ×N', 'Load test: 556 req/s ved 16 workers, 0 fejl; reindex 51 s med 1+1 workers, 14 s med 4+4 (to shards)'],
+    ['2  Stateless systems', 'API\'en gemmer ingen state: Redis og PostgreSQL gør, så enhver pod kan svare', 'X-Served-By viser, at begge pods svarer; dræbte pods mister intet'],
+    ['3  Design to be disabled', 'SearchCache feature flag i en ConfigMap', 'Flag vendt uden restart: cache hits faldt til nul'],
+    ['4  Design to be monitored', 'OpenTelemetry til Prometheus, Loki, Grafana; 9 alert rules', 'Dashboard under load; SearchCacheFailing udløst, da Redis blev taget ned'],
+    ['5  Asynchronous design', 'Indexing: tre trin over RabbitMQ. Søgning forbliver synkron.', 'Worker dræbt midt i en kørsel giver identisk index; en dårlig besked dead-letteres'],
+    ['+  Z-axis: del data', 'Indexet i to PostgreSQL-shards, en router i API\'en (eksamen kræver en plan; det her er bygget)', '1 database og 3 shards giver identiske resultater; 1.461 + 1.573 dokumenter; dashboard-tal pr. shard'],
+  ], { x: 0.6, y: 1.45, w: 12.13, colW: [2.5, 4.5, 5.13], rowH: [0.45, 0.8, 0.8, 0.8, 0.8, 0.8, 0.8], fontSize: 14 });
 }
 
 // 5 Scale out
 {
-  const s = content('Principle 1: scale out, not up',
-    'The search API is cloned: two identical pods behind a Kubernetes Service. I ran a load test of 2, 8 and 16 concurrent workers for two minutes and a half, sent to both pods. Throughput grew from 192 to 556 requests per second with 0 errors, and the 95th percentile stayed under 45 ms. The request count in Prometheus matched what the client sent, so the metric can be trusted. Requests were split evenly between the pods. Cost: the shared database becomes the limit; I found that out later (slide on what the numbers taught me).');
-  stat(s, 0.6, 1.4, 3.8, '2 → N', 'identical search-api pods behind one Service (Kubernetes is the load balancer)');
-  stat(s, 4.7, 1.4, 3.8, '556 req/s', 'at 16 workers, cache on, both pods used');
-  stat(s, 8.8, 1.4, 3.9, '0 errors', 'in 68,325 requests; Prometheus counted 68,303');
-  s.addChart(pres.charts.BAR, [{ name: 'Requests per second', labels: ['2 workers', '8 workers', '16 workers'], values: [191.9, 486.0, 556.0] }],
-    Object.assign({}, chartBase, { x: 0.6, y: 3.2, w: 5.9, h: 3.5, barDir: 'col', chartColors: [HEX.accent1], showLegend: false, showValue: true, dataLabelPosition: 'outEnd', title: 'Throughput (requests per second)', valAxisMinVal: 0 }));
-  s.addChart(pres.charts.BAR, [{ name: '95th percentile (ms)', labels: ['2 workers', '8 workers', '16 workers'], values: [14.9, 24.1, 41.9] }],
-    Object.assign({}, chartBase, { x: 6.8, y: 3.2, w: 5.9, h: 3.5, barDir: 'col', chartColors: [HEX.accent3], showLegend: false, showValue: true, dataLabelPosition: 'outEnd', title: '95th percentile latency (ms)', valAxisMinVal: 0 }));
+  const s = content('Princip 1: scale out, not up',
+    'Search-API\'en er klonet: to identiske pods bag en Kubernetes Service. Jeg kørte en load test med 2, 8 og 16 samtidige workers i to og et halvt minut, sendt til begge pods. Throughput voksede fra 192 til 556 requests i sekundet med 0 fejl, og 95. percentil holdt sig under 45 ms. Antallet af requests i Prometheus passede med det, klienten sendte, så metrikken kan stoles på. Requests blev fordelt jævnt mellem pods. Cost: den delte database bliver grænsen; det opdagede jeg senere (slidet om, hvad tallene lærte mig).');
+  stat(s, 0.6, 1.4, 3.8, '2 → N', 'identiske search-api-pods bag én Service (Kubernetes er load balanceren)');
+  stat(s, 4.7, 1.4, 3.8, '556 req/s', 'ved 16 workers, cache on, begge pods i brug');
+  stat(s, 8.8, 1.4, 3.9, '0 fejl', 'i 68.325 requests; Prometheus talte 68.303');
+  s.addChart(pres.charts.BAR, [{ name: 'Requests pr. sekund', labels: ['2 workers', '8 workers', '16 workers'], values: [191.9, 486.0, 556.0] }],
+    Object.assign({}, chartBase, { x: 0.6, y: 3.2, w: 5.9, h: 3.5, barDir: 'col', chartColors: [BLUE], showLegend: false, showValue: true, dataLabelPosition: 'outEnd', title: 'Throughput (requests pr. sekund)', valAxisMinVal: 0 }));
+  s.addChart(pres.charts.BAR, [{ name: '95. percentil (ms)', labels: ['2 workers', '8 workers', '16 workers'], values: [14.9, 24.1, 41.9] }],
+    Object.assign({}, chartBase, { x: 6.8, y: 3.2, w: 5.9, h: 3.5, barDir: 'col', chartColors: [RED], showLegend: false, showValue: true, dataLabelPosition: 'outEnd', title: '95. percentil latency (ms)', valAxisMinVal: 0 }));
 }
 
 // 6 Stateless
 {
-  const s = content('Principle 2: stateless, so any pod can answer',
-    'The search API keeps nothing between requests: results come from PostgreSQL, cached results from Redis, and the feature flag from a mounted file. So any pod can answer any request, and a pod can die or be replaced without losing anything. The GUI shows which pod answered. Here the two curl calls hit different pods. The honest exception is the Blazor GUI: Blazor Server keeps a circuit per user in memory, so it runs as one replica.');
+  const s = content('Princip 2: stateless, så enhver pod kan svare',
+    'Search-API\'en gemmer intet mellem requests: resultater kommer fra PostgreSQL, cachede resultater fra Redis, og feature-flaget fra en mountet fil. Så enhver pod kan svare på enhver request, og en pod kan dø eller blive erstattet uden at miste noget. GUI\'en viser, hvilken pod der svarede. Her ramte de to curl-kald forskellige pods. Den ærlige undtagelse er Blazor-GUI\'en: Blazor Server holder en circuit pr. bruger i hukommelsen, så den kører som én replica.');
   pic(s, SHOT + 'gui-results-zoom.png', 0.6, 1.45, 7.3, 3.0);
   pic(s, SHOT + 'gui-route-zoom.png', 0.6, 4.75, 7.3, 1.3);
-  caption(s, 'Zoom: the GUI shows how many records matched, the Fetch time, and the pod that answered (Route).', 0.6, 6.2, 7.3);
+  caption(s, 'Zoom: GUI\'en viser, hvor mange records der matchede, Fetch-tiden og den pod, der svarede (Route).', 0.6, 6.2, 7.3);
   terminal(s, termFile('x-served-by.txt'), 8.2, 1.45, 4.5, 2.45, 11);
   bullets(s, [
-    ['State lives elsewhere:', 'Redis (cache) and PostgreSQL (index).'],
-    ['Exception:', 'the Blazor GUI keeps a circuit per user, so it runs as one replica.'],
+    ['State bor andre steder:', 'Redis (cache) og PostgreSQL (index).'],
+    ['Undtagelse:', 'Blazor-GUI\'en holder en circuit pr. bruger, så den kører som én replica.'],
   ], { x: 8.2, y: 4.15, w: 4.5, h: 2.4, fontSize: 14 });
 }
 
 // 7 Disabled
 {
-  const s = content('Principle 5: design to be disabled',
-    'A feature flag in a ConfigMap switches the cache off without a rollback, a new image or a restart. The flag reaches the pods in one to two minutes. I proved it with the load test: with the flag on there were 55,233 cache hits and 13,951 misses, an 80 percent hit ratio; with the flag off, zero of both. The honest finding is that, once the database was fixed, the cache gave only about 7 percent more throughput at this scale. So the flag is cheap insurance, and the cache earns its place by protecting the database, not by being fast.');
+  const s = content('Princip 3: design to be disabled',
+    'Et feature flag i en ConfigMap slår cachen fra uden rollback, nyt image eller restart. Flaget når pods på et til to minutter. Jeg beviste det med load testen: med flaget on var der 55.233 cache hits og 13.951 misses, en hit ratio på 80 procent; med flaget off nul af begge. Det ærlige fund er, at cachen, når databasen var rettet, kun gav omkring 7 procent mere throughput i den her skala. Så flaget er billig forsikring, og cachen fortjener sin plads ved at beskytte databasen, ikke ved at være hurtig.');
   terminal(s, termFile('feature-flag-off.txt'), 0.6, 1.45, 6.3, 2.5, 12);
   text(s, [
-    { text: 'No release, no restart. ', options: { bold: true } },
-    { text: 'The flag is a file in a mounted ConfigMap; the API watches it. In the load test the cache served 55,233 hits and 13,951 misses (80 %) with the flag on, and 0 of both with it off.', options: {} },
-  ], { x: 0.6, y: 4.2, w: 6.3, h: 1.6, fontSize: 15 });
-  card(s, 0.6, 5.65, 6.3, 1.15, 'Cost', 'More code paths to test, flags that linger, and a 1-2 minute delay before it reaches the pods.', { accent: HEX.accent5, size: 13 });
+    { text: 'Ingen release, ingen restart. ', options: { bold: true } },
+    { text: 'Flaget er en fil i en mountet ConfigMap; API\'en holder øje med den. I load testen leverede cachen 55.233 hits og 13.951 misses (80 %) med flaget on, og 0 af begge med det off.', options: {} },
+  ], { x: 0.6, y: 4.2, w: 6.3, h: 1.4, fontSize: 15 });
+  card(s, 0.6, 5.65, 6.3, 1.15, 'Cost', 'Flere code paths at teste, flag der bliver hængende, og 1-2 minutters forsinkelse, før det når pods.', { accent: HEX.accent5, size: 13 });
   s.addChart(pres.charts.BAR, [
-    { name: 'Before: database limited to 150m CPU (26 Nov)', labels: ['Cache on', 'Cache off'], values: [135, 40] },
-    { name: 'After: no database CPU limit (27 Nov)', labels: ['Cache on', 'Cache off'], values: [556, 521] },
-  ], Object.assign({}, chartBase, { x: 7.2, y: 1.4, w: 5.5, h: 4.3, barDir: 'col', barGrouping: 'clustered', chartColors: [HEX.accent2, HEX.accent1], showLegend: true, legendPos: 'b', showValue: true, dataLabelPosition: 'outEnd', title: 'Requests per second at 16 workers', valAxisMinVal: 0 }));
-  text(s, 'The cache looked 3.4× faster until the database limit was fixed. Now it is about 7 % faster and takes 80 % of the queries off PostgreSQL.', { x: 7.2, y: 5.85, w: 5.5, h: 0.95, fontSize: 14, color: C.text2 });
-}
-
-// 8 Asynchronous
-{
-  const s = content('Principle 3: asynchronous design for indexing',
-    'Indexing used to be one process that could not be scaled, because it handed out ids from in-memory counters. Now it is three stages joined by RabbitMQ queues: a Job that finds the files and publishes one message per file, tokenizer workers that read and tokenize, and writer workers that save to PostgreSQL. Each stage scales on its own. A message is acknowledged only after the database commit, so a crashed worker means redelivery, which is why writes are idempotent. A message that fails twice goes to a dead-letter queue instead of stopping the run. Search stays synchronous on purpose: the user is waiting.');
-  zone(s, 0.6, 1.4, 12.13, 2.6, 'One image, four roles: batch (the old indexer), pipeline, tokenizer, writer');
-  node(s, 0.85, 1.95, 1.9, 1.5, 'indexer Job\nlists the files,\npublishes one\nmessage each', { line: C.accent6, bold: true, size: 13 });
-  node(s, 3.2, 2.3, 1.7, 0.8, 'queue\ndiscovered', { fill: C.background2 });
-  node(s, 5.35, 1.95, 1.9, 1.5, 'tokenizers (×N)\nread the file,\nextract the words', { line: C.accent6, bold: true, size: 13 });
-  node(s, 7.7, 2.3, 1.7, 0.8, 'queue\ntokenized', { fill: C.background2 });
-  node(s, 9.85, 1.95, 2.6, 1.5, 'writers (×N)\none transaction\nper document', { line: C.accent6, bold: true, size: 13 });
-  arrow(s, 2.75, 2.7, 3.2, 2.7); arrow(s, 4.9, 2.7, 5.35, 2.7); arrow(s, 7.25, 2.7, 7.7, 2.7); arrow(s, 9.4, 2.7, 9.85, 2.7);
-  node(s, 3.2, 3.35, 6.2, 0.5, 'dead-letter queue: documents that failed twice', { dashed: true, line: C.accent5, size: 12 });
-  card(s, 0.6, 4.2, 3.9, 2.6, 'Why it works', 'The database assigns ids, so writers run in parallel. Writes are idempotent, so a repeated message is harmless. Words are inserted in a fixed order, so writers do not deadlock.', { accent: HEX.accent6, size: 14 });
-  card(s, 4.7, 4.2, 3.9, 2.6, 'Gain', 'Each stage scales alone. A crashed worker loses nothing. One broken document does not stop the run. Measured: 24.6 s down to 8.4 s.', { accent: HEX.accent4, size: 14 });
-  card(s, 8.8, 4.2, 3.93, 2.6, 'Cost', 'A broker to run and monitor. At-least-once delivery forces idempotent writes. While reindexing, search results are incomplete, so the API is stopped first.', { accent: HEX.accent5, size: 14 });
-}
-
-// 9 Async proof
-{
-  const s = content('Asynchronous design: where the time goes',
-    'Left: a full reindex of 3,034 documents with different worker counts, tokenizers:writers. Two of each is twice as fast as one; eight of each about three times. The interesting rows are the last two: one tokenizer with four writers is almost as fast as four and four, while four tokenizers with one writer is no faster than one and one. So the writers are the bottleneck stage. Right: RabbitMQ during a run: 2,656 messages waiting for the writers, while the queue in front of the tokenizers is empty. The dashboard confirms it: a tokenizer takes about 1.3 ms per document, a writer 9.6 ms.');
-  s.addChart(pres.charts.BAR, [{ name: 'Seconds for a full reindex', labels: ['1:1', '2:2', '4:4', '8:8', '1:4', '4:1'], values: [24.6, 12.7, 10.4, 8.4, 9.5, 23.5] }],
-    Object.assign({}, chartBase, { x: 0.6, y: 1.4, w: 6.3, h: 3.2, barDir: 'col', chartColors: [HEX.accent6], showLegend: false, showValue: true, dataLabelPosition: 'outEnd', title: 'Full reindex, 3,034 documents (seconds), tokenizers:writers', valAxisMinVal: 0 }));
-  bullets(s, [
-    ['Writers are the slow stage:', '9.6 ms per document against 1.3 ms for a tokenizer.'],
-    ['So add writers, not tokenizers:', '1 tokenizer + 4 writers (9.5 s) is nearly as fast as 4 + 4, while 4 tokenizers + 1 writer (23.5 s) is no faster than 1 + 1.'],
-    ['Failure test:', 'a writer pod and a tokenizer pod were force-deleted mid-run; the index came out identical to a clean run (3,034 documents, 25,258 words, 462,828 occurrences).'],
-  ], { x: 7.2, y: 1.45, w: 5.5, h: 3.9, fontSize: 15 });
-  pic(s, SHOT + 'rabbitmq-queues-crop.png', 0.6, 4.7, 7.0, 2.15);
-  caption(s, 'RabbitMQ mid-run: 2,656 messages wait for the writers (486/s arrive, 118/s are handled).', 7.9, 5.4, 4.8);
+    { name: 'Før: database begrænset til 150m CPU (26. nov)', labels: ['Cache on', 'Cache off'], values: [135, 40] },
+    { name: 'Efter: ingen CPU-limit på databasen (27. nov)', labels: ['Cache on', 'Cache off'], values: [556, 521] },
+  ], Object.assign({}, chartBase, { x: 7.2, y: 1.4, w: 5.5, h: 4.3, barDir: 'col', barGrouping: 'clustered', chartColors: [YELLOW, BLUE], showLegend: true, legendPos: 'b', showValue: true, dataLabelPosition: 'outEnd', title: 'Requests pr. sekund ved 16 workers', valAxisMinVal: 0 }));
+  text(s, 'Cachen så 3,4× hurtigere ud, indtil database-limiten blev rettet. Nu er den omkring 7 % hurtigere og tager 80 % af forespørgslerne væk fra PostgreSQL.', { x: 7.2, y: 5.85, w: 5.5, h: 0.95, fontSize: 14, color: C.text2 });
 }
 
 // 10 Monitored
 {
-  const s = content('Principle 4: design to be monitored',
-    'Both applications send metrics and logs with OpenTelemetry to one collector; Prometheus stores the metrics, Loki the logs, Grafana shows them. The dashboard on the left was recorded during the load test: requests per second, 95th percentile, errors, CPU and memory per pod. Nine alert rules watch the critical things, and the Prometheus alert page on the right was captured while Redis was down: SearchCacheFailing is firing and SearchLatencyHigh is pending. Cost: instrumentation work and storage, and there is no Alertmanager, so nothing is sent to a person; someone has to look.');
+  const s = content('Princip 4: design to be monitored',
+    'Begge applikationer sender metrics og logs med OpenTelemetry til én collector; Prometheus gemmer metrics, Loki logs, Grafana viser dem. Dashboardet til venstre blev optaget under load testen: requests i sekundet, 95. percentil, fejl, CPU og hukommelse pr. pod. Ni alert rules holder øje med de kritiske ting, og Prometheus alert-siden til højre blev taget, mens Redis var nede: SearchCacheFailing er firing, og SearchLatencyHigh er pending. Cost: instrumenteringsarbejde og storage, og der er ingen Alertmanager, så intet bliver sendt til et menneske; nogen skal kigge.');
   pic(s, SHOT + 'grafana-load-cache-on.png', 0.6, 1.4, 7.4, 5.0);
-  caption(s, 'Grafana during the load test: throughput, p95, errors, CPU and memory per pod.', 0.6, 6.5, 7.4);
+  caption(s, 'Grafana under load testen: throughput, p95, fejl, CPU og hukommelse pr. pod.', 0.6, 6.5, 7.4);
   pic(s, SHOT + 'prometheus-alerts-crop.png', 8.2, 1.4, 4.55, 2.25);
-  caption(s, 'Prometheus during a Redis outage.', 8.2, 3.75, 4.55);
+  caption(s, 'Prometheus under et Redis-udfald.', 8.2, 3.75, 4.55);
   bullets(s, [
-    ['Collected:', 'requests, latency, errors, cache, database time, PostgreSQL health, queue depth, logs.'],
-    ['Alerts:', '9 rules, for example API down, 5xx rate, p95 over 500 ms, cache failing, dead letters.'],
-    ['Limit:', 'no Alertmanager, so nobody is notified.'],
+    ['Indsamlet:', 'requests, latency, fejl, cache, databasetid, PostgreSQL-helbred, kødybde, logs.'],
+    ['Alerts:', '9 rules, fx API down, 5xx-rate, p95 over 500 ms, cache failing, dead letters.'],
+    ['Grænse:', 'ingen Alertmanager, så ingen bliver underrettet.'],
   ], { x: 8.2, y: 4.15, w: 4.55, h: 2.7, fontSize: 14 });
 }
 
-// 11 Gain vs cost
+// 8 Asynkron
 {
-  const s = content('Business gain against cost',
-    'The learning goals ask me to judge the gain and cost of a principle in a context. This is the summary. The pattern is the same for all five: you get flexibility and resilience, and you pay in moving parts, in discipline, and in things you now have to look after.');
-  table(s, ['Principle', 'Gain', 'Cost and risk'], [
-    ['Scale out', 'Capacity is added in minutes with small, cheap pods; no big-machine purchase', 'More moving parts; needs a stateless design; the shared database becomes the limit (it did)'],
-    ['Stateless', 'Any pod can serve, die or be replaced; rolling updates and rollback are safe', 'State must live somewhere (Redis, PostgreSQL); the Blazor GUI is the exception'],
-    ['Asynchronous', 'Stages scale and fail independently; one bad document does not stop the run', 'A broker to run; at-least-once delivery forces idempotent writes; partial results while reindexing'],
-    ['Monitored', 'Problems are seen in minutes, and every performance claim has numbers behind it', 'Instrumentation work and storage; alerts nobody reads are noise'],
-    ['Disabled', 'A risky feature is off in about two minutes without a release', 'Extra code paths to test; flags can linger; a delay before the change arrives'],
-  ], { x: 0.6, y: 1.45, w: 12.13, colW: [2.0, 5.1, 5.03], rowH: [0.45, 0.95, 0.95, 0.95, 0.95, 0.95], fontSize: 14 });
+  const s = content('Princip 5: asynchronous design til indexing',
+    'Indexing var før én proces, der ikke kunne scales, fordi den delte ids ud fra tællere i hukommelsen. Nu er det tre trin forbundet af RabbitMQ-køer: et Job, der finder filerne og publicerer én besked pr. fil, tokenizer-workers, der læser og tokenizer, og writer-workers, der gemmer i PostgreSQL. Hvert trin scales for sig. En besked bliver først acknowledged efter database-commit, så en crashet worker betyder redelivery, og derfor er writes idempotente. En besked, der fejler to gange, går i en dead-letter queue i stedet for at stoppe kørslen. Søgning forbliver synkron med vilje: brugeren venter.');
+  zone(s, 0.6, 1.4, 12.13, 2.6, 'Ét image, fem roller: batch (den gamle indexer), pipeline, tokenizer, writer, submit (ét dokument)');
+  node(s, 0.85, 1.95, 1.9, 1.5, 'indexer Job\nlister filerne,\npublicerer én\nbesked pr. fil', { line: HEX.accent6, bold: true, size: 13 });
+  node(s, 3.2, 2.3, 1.7, 0.8, 'queue\ndiscovered', { fill: C.background2 });
+  node(s, 5.35, 1.95, 1.9, 1.5, 'tokenizers (×N)\nlæser filen,\nudtrækker ordene', { line: HEX.accent6, bold: true, size: 13 });
+  node(s, 7.7, 2.3, 1.7, 0.8, 'queue\ntokenized', { fill: C.background2 });
+  node(s, 9.85, 1.95, 2.6, 1.5, 'writers (×N)\nén transaction\npr. dokument', { line: HEX.accent6, bold: true, size: 13 });
+  arrow(s, 2.75, 2.7, 3.2, 2.7); arrow(s, 4.9, 2.7, 5.35, 2.7); arrow(s, 7.25, 2.7, 7.7, 2.7); arrow(s, 9.4, 2.7, 9.85, 2.7);
+  node(s, 3.2, 3.35, 6.2, 0.5, 'dead-letter queue: dokumenter, der fejlede to gange', { dashed: true, line: RED, size: 12 });
+  card(s, 0.6, 4.2, 3.9, 2.6, 'Hvorfor det virker', 'Hver shard nummererer sine egne dokumenter, og et word-id er en hash af ordet, så writers kører parallelt, og shards er enige. Writes er idempotente, så en gentaget besked er harmløs. Ord indsættes i fast rækkefølge, så writers ikke deadlocker.', { accent: HEX.accent6, size: 13 });
+  card(s, 4.7, 4.2, 3.9, 2.6, 'Gain', 'Hvert trin scales for sig. En crashet worker mister intet. Ét ødelagt dokument stopper ikke kørslen. Målt: 24,6 s ned til 8,4 s med én database; 51 s ned til 14 s (1+1 til 4+4 workers) med to shards.', { accent: HEX.accent4, size: 13 });
+  card(s, 8.8, 4.2, 3.93, 2.6, 'Cost', 'En broker at drive og monitorere. At-least-once delivery tvinger idempotente writes. Under reindex er søgeresultater ufuldstændige, så API\'en stoppes først.', { accent: HEX.accent5, size: 13 });
 }
 
-// 12 Demo plan
 {
-  const s = content('Live demo: what I will show',
-    'Pick three or four of these depending on the time. Everything runs from ./k8s/start.sh (about three minutes from a cold start). The reindex step replaces the index, so the API is stopped first; do it last. Port-forwards: GUI on 5080, Grafana on 3000, RabbitMQ on 15672.');
+  const s = content('Hvorfor shard pr. dokument, ikke pr. ord',
+    'Valget vurderes på reads, fordi det er en read-tung søgemaskine: hver brugersøgning er en read, og indexet skrives af et batch-job, ingen venter på. Det, der gør en read langsom, er et almindeligt ord, fordi dets posting list er meget lang, og lærerens reference-tider vokser med størrelsen på occurrence-tabellen: 51 ms, 600 ms, 100 sekunder. Med document sharding scanner hver shard omkring en over N af den liste parallelt og returnerer færdige counts, så merget er en sortering. Med word sharding ligger et almindeligt ord på én shard, som stadig scanner hele listen alene, så flere shards forkorter ikke den langsomste forespørgsel, og routeren skal flytte og lægge store delvise lister sammen. Ordfrekvens er også skæv, så én shard ville blive hot. Sekundære, tekniske grunde: et dokument bliver på én shard, så at skrive, erstatte eller fjerne et dokument er én transaction på én shard. Hvad jeg indrømmer: hver søgning rammer hver shard, så en billig forespørgsel med et sjældent ord betaler for ekstra round trips, og throughput vokser ikke med antallet af shards; word sharding ville være hurtigere til korte forespørgsler med sjældne ord. Cachen fjerner gentagne forespørgsler, og read replicas på hver shard giver throughput. Jeg har ikke benchmarket alternativet; valget hviler på arbejdsbyrdens form og kursets tal.');
+  card(s, 0.6, 1.4, 5.9, 2.5, 'Pr. dokument (valgt)', 'Hver shard scanner omkring 1/N af en lang ordliste, parallelt. Merge = sortering. Jævn load. Et dokument er én transaction på én shard.', { accent: HEX.accent4, size: 14 });
+  card(s, 6.83, 1.4, 5.9, 2.5, 'Pr. ord (ikke valgt)', 'Et almindeligt ord ligger på én shard, som scanner hele sin liste alene, så flere shards ikke fremskynder den langsomste forespørgsel. Routeren skal lægge store delvise lister sammen. Hot shard.', { accent: HEX.accent5, size: 14 });
+  card(s, 0.6, 4.1, 5.9, 2.7, 'Det afgørende argument', 'Reads dominerer, og „instant“ handler om de langsomme forespørgsler. De langsomme er dem med almindelige ord, og kun document sharding deler dem ud over shards.', { accent: BLUE, size: 14 });
+  card(s, 6.83, 4.1, 5.9, 2.7, 'Hvad det koster, ærligt', 'Hver søgning går til hver shard, så billige forespørgsler betaler ekstra round trips, og throughput vokser ikke med shards. Cache og read replicas dækker det. Ikke benchmarket mod word sharding.', { accent: HEX.accent3, size: 14 });
+}
+
+{
+  const s = content('Sharding på dashboardet: tallene',
+    'Det her er rigtige screenshots af Grafana-dashboardet, taget på clusteret med to shards. Øverst til venstre: de dokumenter, hver shard holder, 1.461 og 1.573, så hashen fordeler dem jævnt, 48 og 52 procent. Øverst til højre: hvad en write koster. En dokument-write på dens egen shard tager omkring 10 til 12 millisekunder, og den ekstra write med kun ord på den anden shard omkring 4 til 5. Sammen er det de 15 til 16 millisekunder, writeren bruger pr. dokument, mod omkring 9,6 med én database, og derfor er en fuld reindex langsommere. Nederst: søgninger. Hver shard svarer på omkring et millisekund i gennemsnit og 2,3 til 2,8 ved 95. percentil, og de to shards er næsten ens, hvilket viser, at load er balanceret. En søgning er så langsom som den langsomste shard, fordi begge spørges samtidig. Det er taget ved omkring 370 søgninger i sekundet uden fejl. Jeg har ikke målt en enkelt database til søgninger, så jeg påstår ikke, at søgninger blev hurtigere.');
+  pic(s, SHOT + 'grafana-shards-documents.png', 0.6, 1.35, 5.95, 2.4);
+  pic(s, SHOT + 'grafana-shards-write-time.png', 6.78, 1.35, 5.95, 2.4);
+  pic(s, SHOT + 'grafana-shards-search-avg.png', 0.6, 4.0, 5.95, 2.4);
+  pic(s, SHOT + 'grafana-shards-search-p95.png', 6.78, 4.0, 5.95, 2.4);
+  caption(s, 'Grafana, dashboard SearchV2, sektionen „Performance and sharding“ (paneler 23, 27, 28, 29). Reindex 2+2 workers, derefter 370 søgninger/s.', 0.6, 6.55, 12.1);
+}
+
+// 11 Gain mod cost
+{
+  const s = content('Forretningsmæssig gain mod cost',
+    'Læringsmålene beder mig vurdere gain og cost ved et princip i en kontekst. Det her er opsummeringen. Mønsteret er det samme for dem alle: man får fleksibilitet og robusthed, og man betaler i bevægelige dele, i disciplin og i ting, man nu skal passe. Sidste række er det sharded index: gainen er, at indexet ikke længere er begrænset til én database, og prisen er målt, en langsommere fuld reindex.');
+  table(s, ['Princip', 'Gain', 'Cost og risiko'], [
+    ['1  Scale out', 'Kapacitet tilføjes på minutter med små, billige pods; intet køb af en stor maskine', 'Flere bevægelige dele; kræver et stateless design; den delte database bliver grænsen (det gjorde den)'],
+    ['2  Stateless', 'Enhver pod kan servere, dø eller blive erstattet; rolling updates og rollback er sikre', 'State skal bo et sted (Redis, PostgreSQL); Blazor-GUI\'en er undtagelsen'],
+    ['3  Disabled', 'En risikabel feature er slukket på cirka to minutter uden en release', 'Ekstra code paths at teste; flag kan blive hængende; en forsinkelse, før ændringen når frem'],
+    ['4  Monitored', 'Problemer ses på minutter, og hver performance-påstand har tal bag sig', 'Instrumenteringsarbejde og storage; alerts, ingen læser, er støj'],
+    ['5  Asynchronous', 'Trin scales og fejler uafhængigt; ét dårligt dokument stopper ikke kørslen', 'En broker at drive; at-least-once delivery tvinger idempotente writes; delvise resultater under reindex'],
+    ['+  Sharded index (z)', 'Indexet er ikke begrænset til én database; de langsomme søgninger med almindelige ord deles ud over shards', 'En fuld reindex er 1,3 til 2,2 gange langsommere; hver søgning rammer hver shard; en router og word-ids, der skal holdes konsistente'],
+  ], { x: 0.6, y: 1.45, w: 12.13, colW: [2.2, 5.0, 4.93], rowH: [0.45, 0.82, 0.82, 0.82, 0.82, 0.82, 0.9], fontSize: 14 });
+}
+
+// 12 Demoplan
+{
+  const s = content('Live demo: hvad jeg viser',
+    'Vælg tre eller fire af dem alt efter tiden; de to shards (5) og ét dokument (6) er det nye arbejde. Alt kører fra ./k8s/start.sh (cirka tre minutter fra kold start). Reindex-trinnet erstatter indexet, så API\'en stoppes først; gør det til sidst. Port-forwards: GUI på 5080, Grafana på 3000, RabbitMQ på 15672.');
   const items = [
-    ['1  Search', 'Open the GUI on localhost:5080, search "kitchen music". Point at Route (which pod) and Fetch (ms).'],
-    ['2  Scale out', 'kubectl scale deploy/search-api --replicas=3, watch a third pod appear in Grafana.'],
-    ['3  Disable', 'Patch the SearchCache flag to false. No restart; the hit ratio panel drops.'],
-    ['4  Break it', 'Scale Redis to 0: searches still answer, slower, and the cache alert fires.'],
-    ['5  Reindex', 'Stop the API, run ./k8s/pipeline-scaling.sh 1:1 4:4, watch the queues and the bar panels.'],
-    ['6  Roll back', 'Run k8s/rollback-demo.sh: a bad image never becomes Ready and the old pods keep serving.'],
+    ['1  Søg', 'Åbn GUI\'en på localhost:5080, søg „kitchen music“. Peg på Route (hvilken pod) og Fetch (ms).'],
+    ['2  Scale out', 'kubectl scale deploy/search-api --replicas=3, se en tredje pod dukke op i Grafana.'],
+    ['3  Disable', 'Patch SearchCache-flaget til false. Ingen restart; hit ratio-panelet falder.'],
+    ['4  Bryd det', 'Scale Redis til 0: søgninger svarer stadig, langsommere, og cache-alerten udløses.'],
+    ['5  To shards', 'kubectl -n database get pods viser to PostgreSQL-pods. Grafana, sektionen „Performance and sharding“: 1.461 og 1.573 dokumenter, tid pr. write, søgetid pr. shard.'],
+    ['6  Ét dokument', 'Tilføj en fil på noden, kør ./k8s/submit-document.sh <path>: den lander på én shard, og en søgning finder den. Slet den og submit igen.'],
+    ['7  Reindex', 'Stop API\'en, kør ./k8s/pipeline-scaling.sh 1:1 4:4 (cirka 51 s og 14 s med to shards), se køerne og bar-panelerne.'],
+    ['8  Rollback', 'Kør k8s/rollback-demo.sh: et dårligt image bliver aldrig Ready, og de gamle pods bliver ved med at servere.'],
   ];
+  const itemColors = [BLUE, HEX.accent3, YELLOW, RED, HEX.accent4, HEX.accent6, BLUE, HEX.accent3];
   items.forEach((it, i) => {
-    const col = i % 3, row = Math.floor(i / 3);
-    card(s, 0.6 + col * 4.1, 1.5 + row * 2.5, 3.93, 2.3, it[0], it[1], { accent: [HEX.accent1, HEX.accent3, HEX.accent2, HEX.accent5, HEX.accent6, HEX.accent4][i], size: 14 });
+    const col = i % 4, row = Math.floor(i / 4);
+    card(s, 0.6 + col * 3.07, 1.5 + row * 2.6, 2.95, 2.45, it[0], it[1], { accent: itemColors[i], size: 12 });
   });
-  text(s, 'Start everything with ./k8s/start.sh (about 3 minutes). Do the reindex last: it replaces the index.', { x: 0.6, y: 6.55, w: 12, h: 0.35, fontSize: 13, color: C.text2 });
+  text(s, 'Start alt med ./k8s/start.sh (cirka 3 minutter). Tag reindex til sidst: den erstatter indexet.', { x: 0.6, y: 6.6, w: 12, h: 0.35, fontSize: 10, fontFace: MONO, color: C.text2 });
 }
 
-// 13 Conclusion
+// 13 Konklusion
 {
-  const s = pres.addSlide({ masterName: 'TITLE', sectionTitle: section });
-  s.addText('What I would take away', { placeholder: 'title' });
+  const s = pres.addSlide({ masterName: 'CLOSING', sectionTitle: section });
+  blob(s, 9.0, 3.4, 2.4, RED, 30, 'Riso red');
+  blob(s, 10.4, 3.4, 2.4, BLUE, 30, 'Riso blue');
+  blob(s, 9.7, 4.45, 2.4, YELLOW, 30, 'Riso yellow');
+  ghost(s, 'HVAD JEG TAGER MED', 0.8, 0.55, 11.7, 1.3, 58, { align: 'left' });
+  s.addText('HVAD JEG TAGER MED', { placeholder: 'title' });
   s.addText([
-    { text: 'Measure before you believe: the cache looked 3.4× faster until a database limit was fixed.', options: { bullet: { indent: 18 }, breakLine: true } },
-    { text: 'Every principle has a price: a broker, idempotent writes, flags, instrumentation.', options: { bullet: { indent: 18 }, breakLine: true } },
-    { text: 'Monitoring paid for itself: it exposed the throttled database and the slow writers.', options: { bullet: { indent: 18 } } },
-  ], { placeholder: 'subtitle', fontSize: 20, paraSpaceAfter: 10, h: 2.4 });
-  text(s, 'Questions?', { x: 0.8, y: 6.55, w: 6, h: 0.6, fontSize: 28, bold: true, color: C.accent2, fontFace: THEME.headFontFace });
-  s.addNotes('Close with three sentences. The strongest point for the examiner is that the numbers changed my own conclusion: that is what measuring is for. Then take questions; the backup section has the evidence for each area.');
+    { text: 'Mål, før du tror på det: cachen så 3,4× hurtigere ud, indtil en database-limit blev rettet.', options: { bullet: { indent: 18 }, breakLine: true } },
+    { text: 'Hvert princip har en pris: en broker, idempotente writes, flag, instrumentering.', options: { bullet: { indent: 18 }, breakLine: true } },
+    { text: 'Monitoring betalte sig selv: den afslørede den throttlede database og de langsomme writers.', options: { bullet: { indent: 18 }, breakLine: true } },
+    { text: 'Hvad jeg tilføjede: indexing som pipeline og et sharded index, hver med sin pris: en langsommere fuld reindex, en broker, en router.', options: { bullet: { indent: 18 } } },
+  ], { placeholder: 'body', paraSpaceAfter: 10 });
+  text(s, 'Spørgsmål?', { x: 0.8, y: 6.2, w: 7, h: 0.9, fontSize: 48, color: RED, fontFace: THEME.headFontFace, charSpacing: 4, valign: 'middle' });
+  s.addNotes('Afslut med tre sætninger. Det stærkeste punkt for censor er, at tallene ændrede min egen konklusion: det er det, man måler for. Tag så spørgsmål; backup-sektionen har beviset for hvert område.');
 }
 
 // ======================================================================
-// PART 2: demo storyboard
+// DEL 2: demo-storyboard
 // ======================================================================
-newSection('Demo storyboard');
-divider('Demo storyboard', 'Screens and commands for the live demo, in the order I would show them.', 'Backup section: what the audience sees at each step of the demo.');
+newSection('Demo-storyboard');
+divider('Demo-storyboard', 'Skærme og kommandoer til live demoen, i den rækkefølge jeg ville vise dem.', 'Backup-sektion: hvad publikum ser ved hvert trin af demoen.');
 
 {
-  const s = content('1. The search GUI',
-    'The GUI is a Blazor Server app (Aperture). Search for two words; the result list shows how many of the words each document contains, which words are missing, and when it was indexed. The header shows how many records matched, how long the search took, and which API pod answered.');
+  const s = content('1. Søge-GUI\'en',
+    'GUI\'en er en Blazor Server-app (Aperture). Søg på to ord; resultatlisten viser, hvor mange af ordene hvert dokument indeholder, hvilke ord der mangler, og hvornår det blev indekseret. Headeren viser, hvor mange records der matchede, hvor lang tid søgningen tog, og hvilken API-pod der svarede.');
   pic(s, SHOT + 'gui-home.png', 0.6, 1.4, 5.9, 4.1);
   pic(s, SHOT + 'gui-results-zoom.png', 6.8, 1.4, 5.9, 4.1);
-  caption(s, 'Home page.', 0.6, 5.6, 5.9);
-  caption(s, 'Result for "kitchen music": 96 records in 5.43 ms from search-api-c7f4d65c7-nks5c.', 6.8, 5.6, 5.9);
-  text(s, 'Search is a POST to /api/Search with the words and a case-sensitivity flag; the answer includes hits per document and the words that were not found.', { x: 0.6, y: 6.1, w: 12, h: 0.7, fontSize: 14 });
+  caption(s, 'Forsiden.', 0.6, 5.6, 5.9);
+  caption(s, 'Resultat for „kitchen music“: 96 records på 5,43 ms fra search-api-c7f4d65c7-nks5c.', 6.8, 5.6, 5.9);
+  text(s, 'Søgning er et POST til /api/Search med ordene og et flag for case-sensitivitet; svaret indeholder hits pr. dokument og de ord, der ikke blev fundet.', { x: 0.6, y: 6.1, w: 12, h: 0.7, fontSize: 14 });
 }
 
 {
-  const s = content('2. The cluster that is running',
-    'Five namespaces: searchv2 (GUI, API, indexing), caching (Redis), messaging (RabbitMQ), database (PostgreSQL) and devops (observability). Everything is Running; the indexer Job has completed.');
+  const s = content('2. Clusteret, der kører',
+    'Fem namespaces: searchv2 (GUI, API, indexing), caching (Redis), messaging (RabbitMQ), database (to PostgreSQL-shards) og devops (observability). Alt er Running; indexer-Jobbet er completed.');
   terminal(s, termFile('pods.txt'), 0.6, 1.4, 7.2, 4.1, 12);
   terminal(s, termFile('deploy-helm-flag.txt'), 8.0, 1.4, 4.73, 4.1, 11);
-  text(s, 'Five namespaces, all pods Running; the indexer Job has completed. PostgreSQL is a Helm release; the feature flag is a ConfigMap.', { x: 0.6, y: 5.75, w: 12.1, h: 0.8, fontSize: 15, color: C.text2 });
+  text(s, 'Fem namespaces, alle pods Running; indexer-Jobbet er completed. PostgreSQL er to Helm releases, én pr. shard; feature-flaget er en ConfigMap.', { x: 0.6, y: 5.75, w: 12.1, h: 0.8, fontSize: 15, color: C.text2 });
 }
 
 {
-  const s = content('3. Break Redis: searches still answer',
-    'I took Redis down during a four-worker load test. All 217 searches still answered, with no errors, but every one took about four seconds, because the API tries Redis twice before falling back to PostgreSQL. The cache panel shows the errors, and after the two-minute window SearchCacheFailing fires. This is the failure mode I documented: the cache cannot take search down, but it can make it slower. A circuit breaker would fix the delay; it is not built.');
+  const s = content('3. Bryd Redis: søgninger svarer stadig',
+    'Jeg tog Redis ned under en load test med fire workers. Alle 217 søgninger svarede stadig, uden fejl, men hver tog omkring fire sekunder, fordi API\'en prøver Redis to gange, før den falder tilbage til PostgreSQL. Cache-panelet viser fejlene, og efter to-minutters-vinduet udløses SearchCacheFailing. Det er den failure mode, jeg har dokumenteret: cachen kan ikke tage søgning ned, men den kan gøre den langsommere. En circuit breaker ville fjerne forsinkelsen; den er ikke bygget.');
   pic(s, SHOT + 'grafana-outage-cache.png', 0.6, 1.4, 12.1, 1.9);
   pic(s, SHOT + 'grafana-outage-alerts.png', 0.6, 3.45, 6.0, 1.0);
-  caption(s, 'Grafana "Firing alerts" panel while Redis was down.', 0.6, 4.5, 6.0);
+  caption(s, 'Grafana-panelet „Firing alerts“, mens Redis var nede.', 0.6, 4.5, 6.0);
   terminal(s, termFile('redis-outage-load.txt'), 6.9, 3.45, 5.83, 1.55, 11);
   bullets(s, [
-    ['Result:', '217 requests, 0 % errors, p50 3.5 s, p95 4.0 s: slow, not broken.'],
-    ['Why 4 s:', 'each request tries Redis twice (1 s timeouts) before it falls back to PostgreSQL.'],
-    ['Not built:', 'a circuit breaker that would skip Redis after repeated failures.'],
+    ['Resultat:', '217 requests, 0 % fejl, p50 3,5 s, p95 4,0 s: langsomt, ikke ødelagt.'],
+    ['Hvorfor 4 s:', 'hver request prøver Redis to gange (1 s timeouts), før den falder tilbage til PostgreSQL.'],
+    ['Ikke bygget:', 'en circuit breaker, der springer Redis over efter gentagne fejl.'],
   ], { x: 0.6, y: 5.2, w: 12.1, h: 1.6, fontSize: 14 });
 }
 
 {
-  const s = content('4. Alerts: Prometheus noticed',
-    'Prometheus evaluates nine rules. During the outage SearchCacheFailing went pending, then firing after its two-minute window, and SearchLatencyHigh went pending. The other seven stayed inactive. Earlier I also saw SearchApiDown and SearchApiReplicaMissing fire when the API was scaled to zero for a reindex, and IndexingMessagesFailed fire when a bad message landed in the dead-letter queue.');
+  const s = content('4. Alerts: Prometheus opdagede det',
+    'Prometheus evaluerer ni rules. Under udfaldet gik SearchCacheFailing til pending og så til firing efter sit to-minutters-vindue, og SearchLatencyHigh gik til pending. De andre syv forblev inaktive. Tidligere så jeg også SearchApiDown og SearchApiReplicaMissing udløses, da API\'en blev scalet til nul under en reindex, og IndexingMessagesFailed udløses, da en dårlig besked landede i dead-letter queue\'en.');
   pic(s, SHOT + 'prometheus-alerts-crop.png', 0.6, 1.4, 6.6, 4.0);
   terminal(s, termFile('alert-rules.txt'), 7.45, 1.4, 5.28, 2.7, 11);
   bullets(s, [
-    ['Fired for real:', 'SearchCacheFailing (Redis down), SearchApiDown (API scaled to 0), IndexingMessagesFailed (bad message).'],
-    ['Not exercised:', 'MetricsPipelineDown and ServerErrorRateHigh were only checked for loading and evaluating.'],
+    ['Udløst for alvor:', 'SearchCacheFailing (Redis nede), SearchApiDown (API scalet til 0), IndexingMessagesFailed (dårlig besked).'],
+    ['Ikke afprøvet:', 'MetricsPipelineDown og ServerErrorRateHigh er kun tjekket for at blive loadet og evalueret.'],
   ], { x: 0.6, y: 5.55, w: 12.1, h: 1.3, fontSize: 14 });
 }
 
 {
-  const s = content('5. Reindex through the pipeline',
-    'To reindex: stop the API, run the Job, and the workers do the rest. RabbitMQ shows the queues while it runs; Grafana shows the same from Prometheus. Both come from the same run: one tokenizer and one writer, then four and four.');
+  const s = content('5. Reindex gennem pipelinen',
+    'For at reindexe: stop API\'en, kør Jobbet, og workers klarer resten. RabbitMQ viser køerne, mens det kører; Grafana viser det samme fra Prometheus. Begge kommer fra de samme kørsler: én tokenizer og én writer, derefter fire og fire, med indexet i to shards.');
   pic(s, SHOT + 'rabbitmq-queues-crop.png', 0.6, 1.4, 6.3, 2.2);
-  caption(s, 'RabbitMQ management UI during a run.', 0.6, 3.7, 6.3);
-  pic(s, SHOT + 'grafana-indexing-queues.png', 7.1, 1.4, 5.63, 2.2);
-  caption(s, 'Queue depth and connected workers in Grafana.', 7.1, 3.7, 5.63);
-  terminal(s, '$ ./k8s/pipeline-scaling.sh 1:1 4:4\ntokenizers  writers     seconds    docs/s\n1           1              21.4       141\n4           4               8.9       340', 0.6, 4.1, 6.3, 1.3, 12);
+  caption(s, 'RabbitMQ management UI under en kørsel.', 0.6, 3.7, 6.3);
+  pic(s, SHOT + 'grafana-perf-queues.png', 7.1, 1.4, 5.63, 2.2);
+  caption(s, 'Kødybde og tilsluttede workers i Grafana.', 7.1, 3.7, 5.63);
+  terminal(s, '$ ./k8s/pipeline-scaling.sh 1:1 4:4   (two shards)\ntokenizers  writers     seconds    docs/s\n1           1              51.0        59\n4           4              14.5       209', 0.6, 4.1, 6.3, 1.3, 12);
   bullets(s, [
-    ['Order:', 'stop the API, run the Job (workers must be running), restart Redis, start the API.'],
-    ['Why stop the API:', 'the index is empty and then fills up; a search during the run is incomplete.'],
+    ['Rækkefølge:', 'stop API\'en, kør Jobbet (workers skal køre), genstart Redis, start API\'en.'],
+    ['Hvorfor stoppe API\'en:', 'indexet er tomt og fyldes så op; en søgning under kørslen er ufuldstændig.'],
   ], { x: 7.1, y: 4.3, w: 5.63, h: 1.5, fontSize: 14 });
-  pic(s, SHOT + 'grafana-indexing-runs.png', 0.6, 5.55, 12.1, 1.35);
+  pic(s, SHOT + 'grafana-perf-reindex-time.png', 0.6, 5.5, 4.2, 1.4);
+  caption(s, 'Seneste reindex-tid pr. antal workers, fra Jobbet (to shards).', 5.1, 6.05, 7.6);
+}
+
+{
+  const s = content('6. To shards og ét dokument',
+    'To ting at vise live. Først er indexet delt: to PostgreSQL-pods i database-namespacet, og Jobbet rapporterer, hvor mange dokumenter hver shard holder, 1.461 og 1.573. Grafana-sektionen Performance and sharding viser det samme, plus prisen for en write og søgetiden pr. shard. Dernæst opdatering af ét dokument uden fuld reindex: jeg tilføjer en fil på noden, kører submit-document.sh, og jobbet siger, at det har sat filen i kø; en tokenizer og en writer gemmer den på den shard, dens url hasher til, og en søgning finder den. Forsigtig: en søgning, jeg lavede før submit, havde cachet et tomt svar, så brug en forespørgsel, der ikke er lavet før, eller vent op til fem minutter. Så sletter jeg filen og submitter igen: jobbet rapporterer, at det har fjernet den fra indexet, og shard-tallene er tilbage på 1.461 og 1.573.');
+  terminal(s, '$ kubectl -n database get pods\nNAME                   READY   STATUS\npostgresql-db-0        2/2     Running    (shard 0)\npostgresql-shard-1-0   2/2     Running    (shard 1)\n\ndocuments per shard (select count(*) from document):\nshard 0: 1461      shard 1: 1573\n\n$ ./k8s/submit-document.sh zz-submit-test/probe.txt\nQueued /data/docs/zz-submit-test/probe.txt; a tokenizer\nand a writer will update the index.\n(stored on shard 1 only; a new search finds it)\n\n$ ./k8s/submit-document.sh zz-submit-test/probe.txt   # file deleted\n/data/docs/zz-submit-test/probe.txt no longer exists;\nremoved it from the index.', 0.6, 1.4, 6.6, 5.3, 11);
+  pic(s, SHOT + 'grafana-shards-documents.png', 7.45, 1.4, 5.28, 2.2);
+  pic(s, SHOT + 'grafana-shards-write-time.png', 7.45, 3.8, 5.28, 2.2);
+  caption(s, 'Grafana, sektionen „Performance and sharding“.', 7.45, 6.1, 5.28);
 }
 
 // ======================================================================
-// PART 3: architecture and diagrams
+// DEL 3: arkitektur og diagrammer
 // ======================================================================
-newSection('Architecture and diagrams');
-divider('Architecture and diagrams', 'The deployment, the UML diagrams the exam asks for, and the design of the indexer.', 'Backup section: diagrams.');
+newSection('Arkitektur og diagrammer');
+divider('Arkitektur og diagrammer', 'Deployment, de UML-diagrammer eksamen kræver, og indexerens design.', 'Backup-sektion: diagrammer.');
 
 {
-  const s = content('Kubernetes deployment: five namespaces',
-    'One namespace per software system, following the teacher\'s C4 diagram. searchv2 holds the applications and the indexing workers; caching holds Redis; messaging holds RabbitMQ; database holds PostgreSQL from the Bitnami Helm chart; devops holds the observability stack. There are no NetworkPolicies, so a namespace is an organising boundary, not a security boundary.');
+  const s = content('Kubernetes deployment: fem namespaces',
+    'Ét namespace pr. softwaresystem, efter lærerens C4-diagram. searchv2 rummer applikationerne og indexing-workers; caching rummer Redis; messaging rummer RabbitMQ; database rummer PostgreSQL fra Bitnami Helm-chartet; devops rummer observability-stakken. Der er ingen NetworkPolicies, så et namespace er en organiserende grænse, ikke en sikkerhedsgrænse.');
   const ns = [
-    ['searchv2', HEX.accent1, 'blazor ×1\nsearch-api ×2\nindexer Job\nindexer-tokenizer ×2\nindexer-writer ×2\nDocuments: hostPath, read-only'],
-    ['caching', HEX.accent2, 'redis ×1\n64 MB, allkeys-lru\nno volume (cache only)\nSecret: redis-credentials'],
-    ['messaging', HEX.accent6, 'rabbitmq ×1\nqueues: discovered, tokenized, failed\nemptyDir (derived data)\nSecret: rabbitmq-credentials'],
-    ['database', HEX.accent3, 'postgresql-db-0\nHelm chart 18.12.17\nPVC 2 GiB\nmetrics exporter'],
-    ['devops', HEX.accent4, 'otel-collector\nprometheus (24 h)\nloki\ngrafana (provisioned dashboard)'],
+    ['searchv2', BLUE, 'blazor ×1\nsearch-api ×2\nindexer Job\nindexer-tokenizer ×2\nindexer-writer ×2\nDokumenter: hostPath, read-only'],
+    ['caching', YELLOW, 'redis ×1\n64 MB, allkeys-lru\nintet volume (kun cache)\nSecret: redis-credentials'],
+    ['messaging', HEX.accent3, 'rabbitmq ×1\nqueues: discovered, tokenized, failed\nemptyDir (afledte data)\nSecret: rabbitmq-credentials'],
+    ['database', RED, 'postgresql-db-0 og\npostgresql-shard-1-0\n(to shards)\nPVC 2 GiB hver'],
+    ['devops', HEX.accent4, 'otel-collector\nprometheus (24 t)\nloki\ngrafana (provisioned dashboard)'],
   ];
   ns.forEach((n, i) => {
     const x = 0.6 + i * 2.45;
-    s.addShape(pres.ShapeType.roundRect, { x, y: 1.5, w: 2.3, h: 0.55, rectRadius: 0.08, fill: { color: n[1] }, line: { color: n[1], width: 0.5 }, objectName: 'Namespace: ' + n[0] });
-    text(s, n[0], { x, y: 1.5, w: 2.3, h: 0.55, fontSize: 16, bold: true, color: C.background1, align: 'center', valign: 'middle' });
-    s.addText(n[2], { shape: pres.ShapeType.roundRect, rectRadius: 0.08, x, y: 2.15, w: 2.3, h: 3.2, isTextBox: true, margin: 0.12, fill: { color: C.background2 }, line: { color: C.background2, width: 0.5 }, fontSize: 14, color: C.text1, valign: 'top', objectName: 'Pods: ' + n[0] });
+    s.addShape(pres.ShapeType.rect, { x, y: 1.5, w: 2.3, h: 0.55, fill: { color: n[1], transparency: 10 }, line: { color: n[1], width: 0, transparency: 100 }, objectName: 'Namespace: ' + n[0] });
+    text(s, n[0], { x, y: 1.5, w: 2.3, h: 0.55, fontSize: 16, bold: true, color: n[1] === YELLOW ? INK : PAPER, align: 'center', valign: 'middle' });
+    s.addText(n[2], { shape: pres.ShapeType.rect, x, y: 2.15, w: 2.3, h: 3.2, isTextBox: true, margin: 9, fill: { color: CARD }, line: { color: INK, width: 0.75 }, fontSize: 14, color: C.text1, valign: 'top', objectName: 'Pods: ' + n[0] });
   });
   bullets(s, [
-    ['Images:', 'built locally with Docker and loaded into Minikube (imagePullPolicy: Never); start.sh does everything.'],
-    ['Secrets:', 'generated by start.sh, never in git; a copy of each password sits in the namespace that needs it.'],
-    ['Network:', 'Services and cluster DNS; only the GUI, Grafana and RabbitMQ UI are forwarded to the laptop.'],
+    ['Images:', 'bygget lokalt med Docker og loadet ind i Minikube (imagePullPolicy: Never); start.sh gør det hele.'],
+    ['Secrets:', 'genereret af start.sh, aldrig i git; en kopi af hvert password ligger i det namespace, der har brug for det.'],
+    ['Netværk:', 'Services og cluster-DNS; kun GUI, Grafana og RabbitMQ UI forwardes til laptoppen.'],
   ], { x: 0.6, y: 5.55, w: 12.1, h: 1.4, fontSize: 14 });
 }
 
 {
   const s = content('UML deployment diagram',
-    'The deployment diagram in the module 7 notation, rendered from uml/deployment-diagram.puml. It shows the five namespaces: searchv2 with the GUI, the API, the indexer Job and the tokenizer and writer pods; caching with Redis; messaging with RabbitMQ; database with PostgreSQL and its volume; devops with the observability stack. Links carry protocol and port, dashed lines are mounts, secrets and image loads. It is very detailed, so for questions open uml/deployment-diagram.svg and zoom.');
+    'Deployment-diagrammet i modul 7-notationen, renderet fra uml/deployment-diagram.puml. Det viser de fem namespaces: searchv2 med GUI, API, indexer-Jobbet og tokenizer- og writer-pods; caching med Redis; messaging med RabbitMQ; database med PostgreSQL og dets volume; devops med observability-stakken. Forbindelser viser protokol og port, stiplede linjer er mounts, secrets og image loads. Det er meget detaljeret, så til spørgsmål åbn uml/deployment-diagram.svg og zoom.');
   pic(s, UML + 'deployment-diagram.png', 0.6, 1.35, 12.1, 5.2);
-  caption(s, 'Rendered from uml/deployment-diagram.puml, including RabbitMQ and the pipeline workers. Full size: uml/deployment-diagram.svg.', 0.6, 6.6, 12.1);
+  caption(s, 'Renderet fra uml/deployment-diagram.puml, inklusive RabbitMQ og pipeline-workers. Fuld størrelse: uml/deployment-diagram.svg.', 0.6, 6.6, 12.1);
 }
 
 {
-  const s = content('UML class diagram: GUI, API and shared model',
-    'The class diagram follows module 2 version 2: Blazor client, SearchAPI with the onion layers, the Redis cache and the feature flag, and the shared SearchUtilities model. The SearchController depends on ISearchService, IDistributedCache and IFeatureManager, never on concrete classes, so the cache or the database can be replaced.');
+  const s = content('UML class diagram: GUI, API og delt model',
+    'Class-diagrammet følger modul 2 version 2: Blazor-klienten, SearchAPI med onion-lagene, Redis-cachen og feature-flaget og den delte SearchUtilities-model. SearchController afhænger af ISearchService, IDistributedCache og IFeatureManager, aldrig af konkrete klasser, så cachen eller databasen kan udskiftes.');
   pic(s, UML + 'class-diagram.png', 0.6, 1.35, 12.1, 5.4);
 }
 
 {
-  const s = content('Indexer design: ports and adapters',
-    'The indexer follows the same onion structure as the API: the application layer depends only on ports in Core. The pipeline adds two ports, IMessageQueue and IDocumentWriter, with RabbitMQ and PostgreSQL adapters. One Program.cs picks the role. The messages are plain records. The older PlantUML class diagram shows the batch mode; this slide shows the current structure.');
-  zone(s, 0.6, 1.4, 12.13, 5.4, 'Indexer (one image, four roles chosen by Program.cs)');
-  node(s, 0.85, 1.95, 2.3, 0.8, 'Program\n(role: batch | pipeline |\ntokenizer | writer)', { size: 12, bold: true });
+  const s = content('Indexer-design: ports and adapters',
+    'Indexeren følger den samme onion-struktur som API\'en: application-laget afhænger kun af ports i Core. Pipelinen tilføjer to ports, IMessageQueue og IDocumentWriter, med RabbitMQ- og PostgreSQL-adapters. Én Program.cs vælger rollen. Beskederne er simple records. Det ældre PlantUML class-diagram viser batch-tilstanden; dette slide viser den nuværende struktur.');
+  zone(s, 0.6, 1.4, 12.13, 5.4, 'Indexer (ét image, fem roller valgt af Program.cs)');
+  node(s, 0.85, 1.95, 2.3, 0.8, 'Program\n(rolle: batch | pipeline |\ntokenizer | writer | submit)', { size: 12, bold: true });
   node(s, 3.55, 1.95, 2.2, 0.8, 'IndexingService\n(batch)', { size: 12 });
-  node(s, 6.0, 1.95, 2.2, 0.8, 'IndexingPipeline\n(stage 1, coordinator)', { size: 12 });
-  node(s, 8.45, 1.95, 2.0, 0.8, 'TokenizerWorker\n(stage 2)', { size: 12 });
-  node(s, 10.7, 1.95, 1.8, 0.8, 'WriterWorker\n(stage 3)', { size: 12 });
-  text(s, 'Application layer: use cases, depend only on Core', { x: 0.85, y: 2.85, w: 8, h: 0.3, fontSize: 12, color: C.text2, italic: true });
+  node(s, 6.0, 1.95, 2.2, 0.8, 'IndexingPipeline\n(trin 1, coordinator)', { size: 12 });
+  node(s, 8.45, 1.95, 2.0, 0.8, 'TokenizerWorker\n(trin 2)', { size: 12 });
+  node(s, 10.7, 1.95, 1.8, 0.8, 'WriterWorker\n(trin 3)', { size: 12 });
+  text(s, 'Application-lag: use cases, afhænger kun af Core', { x: 0.85, y: 2.85, w: 8, h: 0.3, fontSize: 10, fontFace: MONO, color: C.text2 });
   node(s, 0.85, 3.45, 2.3, 0.8, 'IDocumentSource\nlist · read', { fill: C.background2, size: 12 });
   node(s, 3.45, 3.45, 2.3, 0.8, 'IIndexStore\n(batch writes)', { fill: C.background2, size: 12 });
   node(s, 6.05, 3.45, 2.3, 0.8, 'IMessageQueue\npublish · consume · count', { fill: C.background2, size: 12 });
   node(s, 8.65, 3.45, 2.3, 0.8, 'IDocumentWriter\nreset · write · count', { fill: C.background2, size: 12 });
   node(s, 11.1, 3.45, 1.45, 0.8, 'Messages\n(records)', { fill: C.background2, size: 12 });
-  text(s, 'Core: ports and entities', { x: 0.85, y: 4.35, w: 8, h: 0.3, fontSize: 12, color: C.text2, italic: true });
-  node(s, 0.85, 4.95, 2.3, 0.8, 'FileSystemDocumentSource', { line: C.accent3, size: 12 });
-  node(s, 3.45, 4.95, 2.3, 0.8, 'PostgresIndexStore', { line: C.accent3, size: 12 });
-  node(s, 6.05, 4.95, 2.3, 0.8, 'RabbitMqQueue', { line: C.accent3, size: 12 });
-  node(s, 8.65, 4.95, 2.3, 0.8, 'PostgresDocumentWriter', { line: C.accent3, size: 12 });
-  text(s, 'Infrastructure: adapters, wired only in Program.cs', { x: 0.85, y: 5.85, w: 8, h: 0.3, fontSize: 12, color: C.text2, italic: true });
+  text(s, 'Core: ports og entities', { x: 0.85, y: 4.35, w: 8, h: 0.3, fontSize: 10, fontFace: MONO, color: C.text2 });
+  node(s, 0.85, 4.95, 2.3, 0.8, 'FileSystemDocumentSource', { line: HEX.accent3, size: 12 });
+  node(s, 3.45, 4.95, 2.3, 0.8, 'PostgresIndexStore', { line: HEX.accent3, size: 12 });
+  node(s, 6.05, 4.95, 2.3, 0.8, 'RabbitMqQueue', { line: HEX.accent3, size: 12 });
+  node(s, 8.65, 4.95, 2.3, 0.8, 'PostgresDocumentWriter', { line: HEX.accent3, size: 12 });
+  text(s, 'Infrastructure: adapters, kun koblet sammen i Program.cs', { x: 0.85, y: 5.85, w: 8, h: 0.3, fontSize: 10, fontFace: MONO, color: C.text2 });
   text(s, 'DocumentDiscovered(Url, CreatedAt) · DocumentTokenized(Url, CreatedAt, Words)', { x: 0.85, y: 6.25, w: 11.5, h: 0.4, fontSize: 13 });
 }
 
 {
-  const s = content('UML class diagram: the indexer',
-    'The rendered class diagram for the indexer: the application services (the old batch service and the three pipeline stages), the ports in Core, the messages, and the infrastructure adapters, with the RabbitMQ queues, the document corpus and the PostgreSQL index as external things. Compare it with the drawn version on the previous slide.');
+  const s = content('UML class diagram: indexeren',
+    'Det renderede class-diagram for indexeren: application services (den gamle batch-service og de tre pipeline-trin), ports i Core, beskederne og infrastructure-adapters, med RabbitMQ-køerne, dokumentkorpusset og PostgreSQL-indexet som eksterne ting. Sammenlign det med den tegnede version på det forrige slide.');
   pic(s, UML + 'class-diagram-indexer.png', 0.6, 1.35, 12.1, 5.2);
-  caption(s, 'Rendered from uml/class-diagram-indexer.puml (2026-11-27). Full size: uml/class-diagram-indexer.svg.', 0.6, 6.6, 12.1);
+  caption(s, 'Renderet fra uml/class-diagram-indexer.puml (2026-11-27). Fuld størrelse: uml/class-diagram-indexer.svg.', 0.6, 6.6, 12.1);
 }
 
 {
-  const s = content('UML object diagram: one search',
-    'A snapshot of the objects alive while search-api-1 answers one search for "apple": the request, the controller, the cache entry in Redis and the feature flag. It is a cache miss, so the controller calls the search service and stores the result.');
+  const s = content('Indexing før: én proces',
+    'Før pipelinen var indexeren én proces: den droppede tabellerne, læste, tokenizede og samlede så hver fil efter hinanden og skrev resultatet. Ids kom fra tællere i dens egen hukommelse, så en anden instans ville have delt de samme ids ud, og den kunne ikke scales. Enhver ændring, selv til én fil, betød at køre det hele igen, og indexet var tomt, mens det fyldtes.');
+  pic(s, UML + 'indexing-before.png', 0.6, 1.35, 7.6, 5.3);
+  card(s, 8.5, 1.4, 4.23, 2.4, 'Begrænsninger', 'Én proces, ét dokument ad gangen. Ids fra hukommelsen, så den kan ikke scales. Én dårlig fil kan stoppe kørslen.', { accent: HEX.accent5, size: 14 });
+  card(s, 8.5, 4.0, 4.23, 2.6, 'Hver ændring = fuld rebuild', 'At redigere én fil betød at droppe tabellerne og indexere alle 3.034 dokumenter igen, med delvise søgeresultater imens.', { accent: HEX.accent5, size: 14 });
+  caption(s, 'uml/indexing-before.puml', 0.6, 6.7, 7.6);
+}
+
+{
+  const s = content('Indexing nu: tre trin og køer',
+    'Nu er det samme arbejde tre trin forbundet af RabbitMQ-køer. Coordinator-Jobbet publicerer én lille besked pr. fil. Tokenizers læser filen og publicerer ordene; writers gemmer ét dokument pr. transaction. Hvert trin scales og fejler for sig, en besked, der fejler to gange, dead-letteres, og coordinatoren er færdig, når gemte dokumenter plus dead letters er lig publicerede dokumenter. Writen er idempotent, fordi delivery er at-least-once.');
+  pic(s, UML + 'indexing-after.png', 0.6, 1.35, 12.1, 5.2);
+  caption(s, 'uml/indexing-after.puml. Fuld reindex med én database: 24,6 s med 1+1 workers, 8,4 s med 8+8; med to shards 51 s og cirka 14 s med 4+4.', 0.6, 6.6, 12.1);
+}
+
+{
+  const s = content('Indexing af ét ændret dokument',
+    'Den nye feature: når ét dokument tilføjes, ændres eller slettes, opdateres indexet uden fuld reindex. En one-shot submit-rolle (k8s/submit-document.sh) slår filen op. Findes den, publicerer den den samme DocumentDiscovered-besked, en fuld kørsel bruger, uden purge og uden schema reset, og den normale tokenizer og writer håndterer den. Writeren erstatter allerede et dokument efter dets url og bytter dets occurrences i én transaction, så en ny, en ændret og en uændret fil håndteres ens, og alle andre dokumenter kan stadig søges. Er filen væk, sletter submitteren dokumentet og dets occurrences i én transaction. Ord, ingen dokumenter bruger mere, bliver i ord-tabellen: at slette dem kunne løbe i race med en writer, der linker et andet dokument til det samme ord, og et ord uden dokumenter finder intet; en fuld reindex rydder dem. Cachen kan vise det gamle resultat i op til 5 minutter. Testet med unit tests og, mod en rigtig PostgreSQL, en test der redigerer et dokument og fjerner et.');
+  pic(s, UML + 'indexing-single-document.png', 0.6, 1.35, 12.1, 4.9);
+  caption(s, 'uml/indexing-single-document.puml. Kør: ./k8s/submit-document.sh <sti i dokumentmappen>.', 0.6, 6.4, 12.1);
+}
+
+{
+  const s = content('Sharding i det kørende system',
+    'Hvad der er bygget. To PostgreSQL-releases i database-namespacet, shard 0 og shard 1. Et dokument går til den shard, dets URL hasher til: SHA-256 af url\'en, modulo 64 buckets, modulo antallet af shards. Writeren sender dokumentet og dets occurrences til den shard i én transaction, og kun ordene til den anden shard, så hver shard har hele ordlisten. Word-ids er en hash af ordet, så et ord har det samme id på hver shard; en database-tæller ville give hver shard forskellige ids, og søgningen ville bruge de forkerte ord. I SearchAPI implementerer en ShardedDocumentIndex det samme IDocumentIndex-interface, så controlleren og search-servicen ikke ændrede sig: den sender søgningen til hver shard parallelt, tagger hvert dokument-id med dets shard-nummer og merger efter count. Fejler en shard, fejler søgningen, fordi et delvist svar ville se komplet ud. Tests: en test gemmer de samme 120 dokumenter i én database og i tre shards og tjekker, at hver forespørgsel giver de samme resultater. Grænser: faste 64 buckets mappet round-robin, så en ny shard betyder at ændre shard-listen og reindexe; batch-indexeren forbliver single-database.');
+  pic(s, UML + 'sharding.png', 0.6, 1.35, 7.4, 5.3);
+  card(s, 8.3, 1.4, 4.43, 2.5, 'Ids på tværs af shards', 'Dokument-id = shard << 24 | lokalt id. Word-id = 64-bit hash af ordet, det samme på hver shard.', { accent: BLUE, size: 14 });
+  card(s, 8.3, 4.1, 4.43, 2.7, 'Bevis', 'De samme 120 dokumenter i 1 database og i 3 shards: identiske hits, counts og manglende ord. En shard, der fejler, får søgningen til at fejle.', { accent: HEX.accent4, size: 14 });
+  caption(s, 'uml/sharding.puml', 0.6, 6.7, 7.4);
+}
+
+{
+  const s = content('UML object diagram: én søgning',
+    'Et øjebliksbillede af de objekter, der er i live, mens search-api-1 svarer på én søgning efter „apple“: requesten, controlleren, cache-entry\'en i Redis og feature-flaget. Det er en cache miss, så controlleren kalder search-servicen og gemmer resultatet.');
   pic(s, UML + 'object-diagram.png', 0.6, 1.35, 12.1, 5.4);
 }
 
 // ======================================================================
-// PART 4: evidence
+// DEL 4: bevis
 // ======================================================================
-newSection('Evidence');
-divider('Evidence', 'Performance test, caching, the indexer and the database, with the numbers and the screenshots.', 'Backup section: the measurements behind every claim.');
+newSection('Bevis');
+divider('Bevis', 'Performance test, caching, indexeren og databasen, med tallene og screenshots.', 'Backup-sektion: målingerne bag hver påstand.');
 
 {
-  const s = content('Performance test: what was measured and why',
-    'Module 9 asks for metrics justified per category. I measure the user-visible requests (rate, p95, errors), the resources (CPU and memory per pod), the database path (time per operation), and the user experience in the browser. The load script uses only Python\'s standard library and spreads requests over both API pods. 80 percent of queries repeat from a pool of 50; 20 percent are one-offs.');
-  table(s, ['Category', 'Metric', 'Why this one'], [
-    ['API requests', 'requests/s, p95, 5xx rate', 'What the user feels; p95 because the slowest requests are the ones users notice'],
-    ['Resources', 'CPU and memory per pod', 'A pod at its CPU limit explains latency with no other symptom'],
-    ['Database', 'time per operation, connections, buffer cache hit ratio', 'Shows whether the API or the database is the bottleneck'],
-    ['Cache', 'hits, misses, errors, hit ratio', 'Tells whether the cache pays for itself and when it fails'],
-    ['Indexing', 'queue depth, workers, time per document, run time', 'Finds the slow pipeline stage'],
-    ['User experience', 'search duration in the browser', 'A gap to the API p95 points at the GUI or the network'],
+  const s = content('Performance test: hvad der blev målt, og hvorfor',
+    'Modul 9 beder om metrics begrundet pr. kategori. Jeg måler de brugersynlige requests (rate, p95, fejl), ressourcerne (CPU og hukommelse pr. pod), database-stien (tid pr. operation) og brugeroplevelsen i browseren. Load-scriptet bruger kun Pythons standardbibliotek og fordeler requests over begge API-pods. 80 procent af forespørgslerne gentages fra en pulje på 50; 20 procent er engangsforespørgsler.');
+  table(s, ['Kategori', 'Metric', 'Hvorfor den'], [
+    ['API requests', 'requests/s, p95, 5xx-rate', 'Det brugeren mærker; p95, fordi de langsomste requests er dem, brugerne lægger mærke til'],
+    ['Ressourcer', 'CPU og hukommelse pr. pod', 'En pod ved sin CPU-limit forklarer latency uden andre symptomer'],
+    ['Database', 'tid pr. operation, connections, buffer cache hit ratio', 'Viser, om API\'en eller databasen er flaskehalsen'],
+    ['Cache', 'hits, misses, fejl, hit ratio', 'Fortæller, om cachen betaler sig, og hvornår den fejler'],
+    ['Indexing', 'kødybde, workers, tid pr. dokument, kørselstid', 'Finder det langsomme pipeline-trin'],
+    ['Brugeroplevelse', 'søgetid i browseren', 'Et gab til API-p95 peger på GUI\'en eller netværket'],
   ], { x: 0.6, y: 1.45, w: 12.13, colW: [2.2, 4.4, 5.53], rowH: [0.45, 0.72, 0.72, 0.72, 0.72, 0.72, 0.72], fontSize: 14 });
-  text(s, 'Target: p95 under 500 ms with the cache on. Script: k8s/load-test.py (stages 2, 8, 16 workers, 30/60/60 s).', { x: 0.6, y: 6.4, w: 12.1, h: 0.4, fontSize: 14, color: C.text2 });
+  text(s, 'Mål: p95 under 500 ms med cachen on. Script: k8s/load-test.py (trin med 2, 8, 16 workers, 30/60/60 s).', { x: 0.6, y: 6.4, w: 12.1, h: 0.4, fontSize: 10, fontFace: MONO, color: C.text2 });
 }
 
 {
   const s = content('Load test, cache on',
-    'Cache on, both API pods, 27 November. Throughput 192, 486 and 556 requests per second at 2, 8 and 16 workers, p95 15, 24 and 42 ms, zero errors. The dashboard on the left was recorded during the run. The verification line: the client sent 68,325 requests and Prometheus counted 68,303.');
+    'Cache on, begge API-pods, 27. november. Throughput 192, 486 og 556 requests i sekundet ved 2, 8 og 16 workers, p95 15, 24 og 42 ms, nul fejl. Dashboardet til venstre blev optaget under kørslen. Kontrollinjen: klienten sendte 68.325 requests, og Prometheus talte 68.303.');
   pic(s, SHOT + 'grafana-load-cache-on.png', 0.6, 1.4, 7.3, 5.0);
-  table(s, ['Workers', 'req/s', 'p50', 'p95', 'p99', 'Errors'], [
-    ['2', '192', '8.9 ms', '14.9 ms', '25.8 ms', '0'],
-    ['8', '486', '14.6 ms', '24.1 ms', '34.6 ms', '0'],
-    ['16', '556', '26.8 ms', '41.9 ms', '57.9 ms', '0'],
+  table(s, ['Workers', 'req/s', 'p50', 'p95', 'p99', 'Fejl'], [
+    ['2', '192', '8,9 ms', '14,9 ms', '25,8 ms', '0'],
+    ['8', '486', '14,6 ms', '24,1 ms', '34,6 ms', '0'],
+    ['16', '556', '26,8 ms', '41,9 ms', '57,9 ms', '0'],
   ], { x: 8.0, y: 1.5, w: 4.73, colW: [0.9, 0.65, 0.8, 0.8, 0.8, 0.78], rowH: [0.4, 0.45, 0.45, 0.45], fontSize: 12 });
-  caption(s, 'Stages: 2 workers 30 s, 8 workers 60 s, 16 workers 60 s; requests spread over both API pods.', 0.6, 6.5, 7.3);
+  caption(s, 'Trin: 2 workers 30 s, 8 workers 60 s, 16 workers 60 s; requests fordelt over begge API-pods.', 0.6, 6.5, 7.3);
   bullets(s, [
-    ['Both pods used:', '16,523 and 16,852 requests at 16 workers.'],
-    ['CPU:', 'each API pod peaked at about 1 core.'],
-    ['Check:', 'client sent 68,325, Prometheus counted 68,303.'],
-    ['Cache:', '55,233 hits, 13,951 misses (80 %).'],
+    ['Begge pods brugt:', '16.523 og 16.852 requests ved 16 workers.'],
+    ['CPU:', 'hver API-pod toppede ved cirka 1 core.'],
+    ['Kontrol:', 'klienten sendte 68.325, Prometheus talte 68.303.'],
+    ['Cache:', '55.233 hits, 13.951 misses (80 %).'],
   ], { x: 8.0, y: 3.5, w: 4.73, h: 3.2, fontSize: 14 });
 }
 
 {
   const s = content('Load test, cache off',
-    'The same test with the SearchCache flag switched off, after waiting two minutes for the flag to reach the pods. I confirmed in Prometheus that there were zero cache hits and zero misses during this run. Throughput 195, 454 and 521 requests per second. That is within 7 percent of the cache-on run, which was a surprise and led to the next slide.');
+    'Den samme test med SearchCache-flaget slået fra, efter to minutters ventetid, så flaget nåede pods. Jeg bekræftede i Prometheus, at der var nul cache hits og nul misses under kørslen. Throughput 195, 454 og 521 requests i sekundet. Det er inden for 7 procent af kørslen med cache on, hvilket var en overraskelse og førte til det næste slide.');
   pic(s, SHOT + 'grafana-load-cache-off.png', 0.6, 1.4, 7.3, 5.0);
-  table(s, ['Workers', 'req/s', 'p50', 'p95', 'p99', 'Errors'], [
-    ['2', '195', '9.4 ms', '13.7 ms', '28.6 ms', '0'],
-    ['8', '454', '16.2 ms', '24.7 ms', '45.6 ms', '0'],
-    ['16', '521', '28.8 ms', '44.0 ms', '71.9 ms', '0'],
+  table(s, ['Workers', 'req/s', 'p50', 'p95', 'p99', 'Fejl'], [
+    ['2', '195', '9,4 ms', '13,7 ms', '28,6 ms', '0'],
+    ['8', '454', '16,2 ms', '24,7 ms', '45,6 ms', '0'],
+    ['16', '521', '28,8 ms', '44,0 ms', '71,9 ms', '0'],
   ], { x: 8.0, y: 1.5, w: 4.73, colW: [0.9, 0.65, 0.8, 0.8, 0.8, 0.78], rowH: [0.4, 0.45, 0.45, 0.45], fontSize: 12 });
-  caption(s, 'Same stages and the same two API pods, with the SearchCache flag off for two minutes beforehand.', 0.6, 6.5, 7.3);
+  caption(s, 'Samme trin og de samme to API-pods, med SearchCache-flaget off i to minutter på forhånd.', 0.6, 6.5, 7.3);
   bullets(s, [
-    ['Verified off:', 'Prometheus shows 0 hits and 0 misses during the run.'],
-    ['Count check:', 'client sent 64,374, Prometheus counted 64,374.'],
-    ['Result:', 'within 7 % of cache on at 16 workers (521 against 556 req/s).'],
+    ['Bekræftet off:', 'Prometheus viser 0 hits og 0 misses under kørslen.'],
+    ['Tælletjek:', 'klienten sendte 64.374, Prometheus talte 64.374.'],
+    ['Resultat:', 'inden for 7 % af cache on ved 16 workers (521 mod 556 req/s).'],
   ], { x: 8.0, y: 3.5, w: 4.73, h: 3.2, fontSize: 14 });
 }
 
 {
-  const s = content('What the numbers taught me',
-    'On 26 November the same test gave 135 requests per second with the cache on and 40 with it off, so the cache looked 3.4 times faster. The reason was that the PostgreSQL pod had a very small CPU limit: first the chart default of 150 millicores, then a 1 core limit I set myself. Without the limit the database path is fast and the cache gains about 7 percent. The cache still removes 80 percent of the queries from PostgreSQL, so its value is protecting the database when load or data grows. The same limit capped the indexing pipeline: with 1 CPU, one and four workers took the same time. Lesson: check resource limits before you trust a bottleneck.');
+  const s = content('Hvad tallene lærte mig',
+    'Den 26. november gav den samme test 135 requests i sekundet med cachen on og 40 med den off, så cachen så 3,4 gange hurtigere ud. Årsagen var, at PostgreSQL-poden havde en meget lille CPU-limit: først chartets standard på 150 millicores, så en limit på 1 core, jeg selv satte. Uden limit er database-stien hurtig, og cachen giver omkring 7 procent. Cachen fjerner stadig 80 procent af forespørgslerne fra PostgreSQL, så dens værdi er at beskytte databasen, når load eller data vokser. Den samme limit begrænsede også indexing-pipelinen: med 1 CPU tog én og fire workers lige lang tid. Lektie: tjek resource limits, før du tror på en flaskehals.');
   s.addChart(pres.charts.LINE, [
-    { name: 'Database limited to 1 CPU', labels: ['1 + 1', '2 + 2', '4 + 4'], values: [21.4, 16.8, 20.1] },
-    { name: 'No database CPU limit', labels: ['1 + 1', '2 + 2', '4 + 4'], values: [24.6, 12.7, 10.4] },
-  ], Object.assign({}, chartBase, { x: 0.6, y: 1.4, w: 6.1, h: 3.9, chartColors: [HEX.accent5, HEX.accent1], lineSize: 3, lineDataSymbolSize: 9, showLegend: true, legendPos: 'b', showValue: true, dataLabelPosition: 't', title: 'Reindex time in seconds, tokenizers + writers', valAxisMinVal: 0 }));
+    { name: 'Database begrænset til 1 CPU', labels: ['1 + 1', '2 + 2', '4 + 4'], values: [21.4, 16.8, 20.1] },
+    { name: 'Ingen CPU-limit på databasen', labels: ['1 + 1', '2 + 2', '4 + 4'], values: [24.6, 12.7, 10.4] },
+  ], Object.assign({}, chartBase, { x: 0.6, y: 1.4, w: 6.1, h: 3.9, chartColors: [RED, BLUE], lineSize: 3, lineDataSymbolSize: 9, showLegend: true, legendPos: 'b', showValue: true, dataLabelPosition: 't', title: 'Reindex-tid i sekunder, tokenizers + writers', valAxisMinVal: 0 }));
   bullets(s, [
-    ['Cache:', 'looked 3.4× faster (135 vs 40 req/s). Without the database limit it is 7 % faster (556 vs 521).'],
-    ['Pipeline:', 'with a 1 CPU database limit, 1 and 4 workers took the same time; without it, 24.6 s fell to 10.4 s.'],
-    ['Proof:', 'the pod was throttled in 884 of 4,045 scheduling periods (135 s in total).'],
-    ['Still true:', 'the cache takes 80 % of the queries off PostgreSQL, so it protects the database as load or data grows.'],
+    ['Cache:', 'så 3,4× hurtigere ud (135 mod 40 req/s). Uden database-limiten er den 7 % hurtigere (556 mod 521).'],
+    ['Pipeline:', 'med en database-limit på 1 CPU tog 1 og 4 workers lige lang tid; uden den faldt 24,6 s til 10,4 s.'],
+    ['Bevis:', 'poden var throttlet i 884 af 4.045 scheduling-perioder (135 s i alt).'],
+    ['Stadig sandt:', 'cachen tager 80 % af forespørgslerne væk fra PostgreSQL, så den beskytter databasen, når load eller data vokser.'],
   ], { x: 7.0, y: 1.4, w: 5.7, h: 5.2, fontSize: 16, paraSpaceAfter: 12 });
-  text(s, 'Fix: removed the CPU limit on PostgreSQL (the memory limit stays), like the other manifests.', { x: 0.6, y: 5.55, w: 6.1, h: 0.9, fontSize: 14, color: C.text2 });
+  text(s, 'Rettelse: CPU-limiten på PostgreSQL er fjernet (memory-limiten bliver), ligesom i de andre manifests.', { x: 0.6, y: 5.55, w: 6.1, h: 0.9, fontSize: 14, color: C.text2 });
 }
 
 {
-  const s = content('Caching: position and design',
-    'The exam requires a position on caching. Cache-aside in the API: look up a SHA-256 key of the request, return on a hit, otherwise search and store. One-minute sliding expiry keeps popular queries warm; a five-minute absolute limit stops a repeated query from serving the same result forever. Redis is limited to 64 MB with allkeys-lru, because every key is an equal-value cached result, and runs below the container limit so it evicts instead of being killed. If Redis fails the API falls back to PostgreSQL and counts the failure.');
+  const s = content('Caching: position og design',
+    'Eksamen kræver en position om caching. Cache-aside i API\'en: slå en SHA-256-nøgle af requesten op, returnér ved et hit, ellers søg og gem. En sliding expiry på ét minut holder populære forespørgsler varme; en absolut grænse på fem minutter forhindrer, at en gentaget forespørgsel serveres med det samme resultat for evigt. Redis er begrænset til 64 MB med allkeys-lru, fordi hver nøgle er et lige værdifuldt cachet resultat, og kører under container-limiten, så den evicter i stedet for at blive dræbt. Fejler Redis, falder API\'en tilbage til PostgreSQL og tæller fejlen.');
   bullets(s, [
-    ['Pattern:', 'cache-aside in the API; the key is a SHA-256 of the request.'],
-    ['Expiry:', '1 minute sliding plus 5 minutes absolute, so results cannot go stale for ever.'],
-    ['Memory:', 'Redis capped at 64 MB with allkeys-lru; eviction instead of an out-of-memory kill.'],
-    ['Failure:', 'on a Redis error the API answers from PostgreSQL and counts it (searchv2.cache_errors).'],
-    ['Position:', 'one Redis pod is enough; the cache holds only recalculable data. It scales by replicas, then Redis Cluster.'],
+    ['Mønster:', 'cache-aside i API\'en; nøglen er en SHA-256 af requesten.'],
+    ['Expiry:', '1 minut sliding plus 5 minutter absolut, så resultater ikke kan blive forældede for evigt.'],
+    ['Hukommelse:', 'Redis begrænset til 64 MB med allkeys-lru; eviction i stedet for en out-of-memory-kill.'],
+    ['Fejl:', 'ved en Redis-fejl svarer API\'en fra PostgreSQL og tæller den (searchv2.cache_errors).'],
+    ['Position:', 'én Redis-pod er nok; cachen rummer kun data, der kan genberegnes. Den scales med replicas, så Redis Cluster.'],
   ], { x: 0.6, y: 1.4, w: 5.8, h: 5.3, fontSize: 15 });
   pic(s, SHOT + 'grafana-cache-both.png', 6.7, 1.45, 6.03, 1.6);
-  caption(s, 'Hit ratio about 80 % in run A; nothing at all when the flag was off (run B).', 6.7, 3.1, 6.03);
+  caption(s, 'Hit ratio omkring 80 % i kørsel A; slet ingenting, da flaget var off (kørsel B).', 6.7, 3.1, 6.03);
   pic(s, SHOT + 'grafana-outage-cache.png', 6.7, 3.65, 6.03, 1.6);
-  caption(s, 'During the Redis outage: errors counted, answers still returned.', 6.7, 5.3, 6.03);
+  caption(s, 'Under Redis-udfaldet: fejl talt, svar stadig returneret.', 6.7, 5.3, 6.03);
 }
 
 {
-  const s = content('The indexer on the dashboard',
-    'These six panels were added for the pipeline. Top: queue depth and connected workers. Middle: reindex time and throughput per worker combination, reported by the Job itself when it finishes and kept for 24 hours in Prometheus. Bottom: throughput and time per document for each stage, reported by the workers. The 1+1 run took 21.4 s and the 4+4 run 8.9 s; the bottom right shows the writer spending about ten times longer per document than the tokenizer.');
+  const s = content('Indexeren på dashboardet (én database)',
+    'De seks paneler blev tilføjet til pipelinen. Øverst: kødybde og tilsluttede workers. I midten: reindex-tid og throughput pr. worker-kombination, rapporteret af Jobbet selv, når det er færdigt, og gemt i 24 timer i Prometheus. Nederst: throughput og tid pr. dokument for hvert trin, rapporteret af workers. 1+1-kørslen tog 21,4 s og 4+4-kørslen 8,9 s; nederst til højre bruger writeren omkring ti gange længere pr. dokument end tokenizeren.');
   pic(s, SHOT + 'grafana-indexing-all.png', 0.6, 1.35, 8.0, 5.3);
   bullets(s, [
-    ['Run panels:', 'duration and documents per second, labelled with the worker counts.'],
-    ['Stage panels:', 'documents per second and time per document, per stage.'],
-    ['How:', 'System.Diagnostics.Metrics in the code, OpenTelemetry exporter in Program.cs, same collector as the API.'],
+    ['Kørselspaneler:', 'varighed og dokumenter pr. sekund, mærket med antal workers.'],
+    ['Trinpaneler:', 'dokumenter pr. sekund og tid pr. dokument, pr. trin.'],
+    ['Hvordan:', 'System.Diagnostics.Metrics i koden, OpenTelemetry-exporter i Program.cs, samme collector som API\'en.'],
   ], { x: 8.9, y: 1.4, w: 3.85, h: 5.3, fontSize: 14 });
 }
 
 {
-  const s = content('Pipeline: failures and per-stage time',
-    'Two failure tests on the live cluster. First, a writer pod and a tokenizer pod were force-deleted in the middle of a run: the run still finished, in 13.5 seconds instead of 12.7, and the index was identical to a clean run. Second, a message the tokenizer cannot process, a path outside the document folder: it was logged, retried once, and then dead-lettered with its history, while the pipeline kept going, and the IndexingMessagesFailed alert fired after one minute. The chart on the right is the average time per document per stage.');
-  table(s, ['Test', 'What happened'], [
-    ['Writer pod and tokenizer pod force-deleted mid-run', 'Run finished: 3,034 documents, 0 failed, 13.5 s (12.7 s normal). Index identical to a clean run: 25,258 words, 462,828 occurrences, no duplicates.'],
-    ['Message the tokenizer cannot process (path outside the document folder)', 'Logged "will retry", retried once, logged "giving up", landed in the failed queue with its history. Pipeline kept going. IndexingMessagesFailed fired after 1 minute.'],
-    ['Eight parallel writers on overlapping words (integration test)', 'No deadlock, no duplicate words; redelivery of the same message is harmless.'],
-  ], { x: 0.6, y: 1.45, w: 7.4, colW: [2.9, 4.5], rowH: [0.4, 1.35, 1.35, 1.0], fontSize: 13 });
-  s.addChart(pres.charts.BAR, [{ name: 'ms per document', labels: ['Tokenizer', 'Writer'], values: [1.3, 9.6] }],
-    Object.assign({}, chartBase, { x: 8.3, y: 1.4, w: 4.4, h: 3.6, barDir: 'col', chartColors: [HEX.accent6], showLegend: false, showValue: true, dataLabelPosition: 'outEnd', title: 'Average time per document (ms)', valAxisMinVal: 0 }));
-  text(s, 'The writer is about seven times slower per document than the tokenizer, which is why adding writers is what helps.', { x: 8.3, y: 5.15, w: 4.4, h: 1.4, fontSize: 14, color: C.text2 });
+  const s = content('Indexing-performance på dashboardet (to shards)',
+    'Det samme dashboard for indexing-siden, målt med to database-shards. Øverst til venstre: hvor lang tid den seneste fulde reindex tog for hvert antal workers, én søjle pr. kombination: én tokenizer og én writer 51 sekunder, to og to cirka 25, fire og fire cirka 14. Øverst til højre: den tid, hvert trin bruger pr. dokument: tokenizeren cirka 1,5 millisekunder, writeren cirka 15 til 16, så writers er stadig flaskehalsen. Nederst: hvad database-shards gør under en reindex. Rækker indsat pr. sekund er næsten ens på begge shards, cirka 8 til 10 tusind hver, så arbejdet deles jævnt. Transactions pr. sekund omfatter søgningerne fra load testen, og derfor er søgepuklen meget større end reindex-puklen. Én ting rettede jeg undervejs: de to tokenizer-pods plejede at eksportere identiske metric labels, så Prometheus blandede deres tællere, og rater pr. trin var forkerte; hver pod har nu sit eget instance-id.');
+  pic(s, SHOT + 'grafana-perf-reindex-time.png', 0.6, 1.35, 5.95, 2.4);
+  pic(s, SHOT + 'grafana-perf-stage-time.png', 6.78, 1.35, 5.95, 2.4);
+  pic(s, SHOT + 'grafana-shards-inserts.png', 0.6, 4.0, 5.95, 2.4);
+  pic(s, SHOT + 'grafana-shards-transactions.png', 6.78, 4.0, 5.95, 2.4);
+  caption(s, 'Grafana, dashboard SearchV2 (paneler 18, 21, 26, 25). Worker-antal er tokenizers + writers.', 0.6, 6.55, 12.1);
 }
 
 {
-  const s = content('PostgreSQL in Kubernetes',
-    'PostgreSQL runs in the cluster, installed with the Bitnami Helm chart: a StatefulSet pod with a 2 GiB volume that survives pod replacement. The image tag floats because Bitnami no longer publishes versioned tags, which is a risk I wrote down: a major-version jump against an existing volume would need a dump and restore, but the index is derived data, so re-indexing is the recovery. Resources are explicit now, with no CPU limit. The metrics exporter feeds the two panels below. In production I would use a managed PostgreSQL.');
+  const s = content('Pipeline: fejl og tid pr. trin (én database)',
+    'To fejltests på det levende cluster. Først blev en writer-pod og en tokenizer-pod force-deleted midt i en kørsel: kørslen blev stadig færdig, på 13,5 sekunder i stedet for 12,7, og indexet var identisk med en ren kørsel. Dernæst en besked, tokenizeren ikke kan behandle, en sti uden for dokumentmappen: den blev logget, forsøgt igen én gang og så dead-lettered med sin historik, mens pipelinen blev ved, og IndexingMessagesFailed-alerten udløstes efter et minut. Diagrammet til højre er den gennemsnitlige tid pr. dokument pr. trin.');
+  table(s, ['Test', 'Hvad der skete'], [
+    ['Writer-pod og tokenizer-pod force-deleted midt i kørslen', 'Kørslen blev færdig: 3.034 dokumenter, 0 fejlede, 13,5 s (12,7 s normalt). Index identisk med en ren kørsel: 25.258 ord, 462.828 occurrences, ingen dubletter.'],
+    ['Besked tokenizeren ikke kan behandle (sti uden for dokumentmappen)', 'Loggede „will retry“, forsøgte igen én gang, loggede „giving up“, landede i failed-køen med sin historik. Pipelinen blev ved. IndexingMessagesFailed udløstes efter 1 minut.'],
+    ['Otte parallelle writers på overlappende ord (integrationstest)', 'Ingen deadlock, ingen dublerede ord; redelivery af den samme besked er harmløs.'],
+  ], { x: 0.6, y: 1.45, w: 7.4, colW: [2.9, 4.5], rowH: [0.4, 1.35, 1.35, 1.0], fontSize: 13 });
+  s.addChart(pres.charts.BAR, [{ name: 'ms pr. dokument', labels: ['Tokenizer', 'Writer'], values: [1.3, 9.6] }],
+    Object.assign({}, chartBase, { x: 8.3, y: 1.4, w: 4.4, h: 3.6, barDir: 'col', chartColors: [HEX.accent3], showLegend: false, showValue: true, dataLabelPosition: 'outEnd', title: 'Gennemsnitlig tid pr. dokument (ms)', valAxisMinVal: 0 }));
+  text(s, 'Writeren er cirka syv gange langsommere pr. dokument end tokenizeren, og derfor er det at tilføje writers, der hjælper.', { x: 8.3, y: 5.15, w: 4.4, h: 1.4, fontSize: 14, color: C.text2 });
+}
+
+// 9 Async-bevis
+{
+  const s = content('Asynchronous design: hvor tiden går (én database)',
+    'Til venstre: en fuld reindex af 3.034 dokumenter med forskellige worker-antal, tokenizers:writers. To af hver er dobbelt så hurtigt som én; otte af hver cirka tre gange. De interessante rækker er de to sidste: én tokenizer med fire writers er næsten lige så hurtig som fire og fire, mens fire tokenizers med én writer ikke er hurtigere end én og én. Så writers er flaskehalsen. Til højre: RabbitMQ under en kørsel: 2.656 beskeder venter på writers, mens køen foran tokenizers er tom. Dashboardet bekræfter det: en tokenizer tager cirka 1,3 ms pr. dokument, en writer 9,6 ms.');
+  s.addChart(pres.charts.BAR, [{ name: 'Sekunder for en fuld reindex', labels: ['1:1', '2:2', '4:4', '8:8', '1:4', '4:1'], values: [24.6, 12.7, 10.4, 8.4, 9.5, 23.5] }],
+    Object.assign({}, chartBase, { x: 0.6, y: 1.4, w: 6.3, h: 3.2, barDir: 'col', chartColors: [HEX.accent3], showLegend: false, showValue: true, dataLabelPosition: 'outEnd', title: 'Fuld reindex, én database, 3.034 dokumenter (sekunder), tokenizers:writers', valAxisMinVal: 0 }));
   bullets(s, [
-    ['Why in the cluster:', 'the exam environment is one laptop, so a managed database would need an account and a network path; keeping it inside also lets the load test measure it.'],
-    ['Cost:', 'we own upgrades, backups and failover; performance is shared with every other pod.'],
-    ['Hardening:', 'explicit requests (250m CPU, 256 MiB), memory limit 512 MiB, no CPU limit, metrics exporter.'],
-    ['Backup:', 'the index is derived data; recovery is to run the indexer again.'],
-    ['Production:', 'a managed PostgreSQL or an operator, pinned images, real backups.'],
+    ['Writers er det langsomme trin:', '9,6 ms pr. dokument mod 1,3 ms for en tokenizer.'],
+    ['Så tilføj writers, ikke tokenizers:', '1 tokenizer + 4 writers (9,5 s) er næsten lige så hurtig som 4 + 4, mens 4 tokenizers + 1 writer (23,5 s) ikke er hurtigere end 1 + 1.'],
+    ['Fejltest:', 'en writer-pod og en tokenizer-pod blev force-deleted midt i en kørsel; indexet blev identisk med en ren kørsel (3.034 dokumenter, 25.258 ord, 462.828 occurrences).'],
+  ], { x: 7.2, y: 1.45, w: 5.5, h: 3.9, fontSize: 15 });
+  pic(s, SHOT + 'rabbitmq-queues-crop.png', 0.6, 4.7, 7.0, 2.15);
+  caption(s, 'RabbitMQ midt i en kørsel: 2.656 beskeder venter på writers (486/s kommer ind, 118/s håndteres).', 7.9, 5.4, 4.8);
+}
+
+{
+  const s = content('PostgreSQL i Kubernetes',
+    'PostgreSQL kører i clusteret, installeret med Bitnami Helm-chartet: en StatefulSet-pod med et volume på 2 GiB, der overlever udskiftning af poden. Image-tagget flyder, fordi Bitnami ikke længere udgiver versionerede tags, hvilket er en risiko, jeg har skrevet ned: et major-versionsspring mod et eksisterende volume ville kræve dump og restore, men indexet er afledte data, så reindexing er recovery. Resources er nu eksplicitte, uden CPU-limit. Metrics-exporteren fylder de to paneler nedenfor. I produktion ville jeg bruge en managed PostgreSQL.');
+  bullets(s, [
+    ['Hvorfor i clusteret:', 'eksamensmiljøet er én laptop, så en managed database ville kræve en konto og en netværkssti; at holde den inde lader også load testen måle den.'],
+    ['Cost:', 'vi ejer opgraderinger, backups og failover; performance deles med alle andre pods.'],
+    ['Hardening:', 'eksplicitte requests (250m CPU, 256 MiB), memory-limit 512 MiB, ingen CPU-limit, metrics-exporter.'],
+    ['Backup:', 'indexet er afledte data; recovery er at køre indexeren igen.'],
+    ['Produktion:', 'en managed PostgreSQL eller en operator, pinnede images, rigtige backups.'],
   ], { x: 0.6, y: 1.4, w: 6.3, h: 5.3, fontSize: 15 });
   pic(s, SHOT + 'grafana-postgres.png', 7.1, 1.5, 5.63, 1.5);
-  caption(s, 'Connections and buffer cache hit ratio from the postgres-exporter.', 7.1, 3.05, 5.63);
-  card(s, 7.1, 3.6, 5.63, 2.9, 'Z-axis and read replicas', 'Sharding by document is designed (next slide) but not built. Read replicas are documented as a decision and not adopted: they add read throughput, not capacity, and the cache already absorbs repeated queries.', { accent: HEX.accent3, size: 14 });
+  caption(s, 'Connections og buffer cache hit ratio fra postgres-exporteren.', 7.1, 3.05, 5.63);
+  card(s, 7.1, 3.6, 5.63, 2.9, 'Z-axis og read replicas', 'Sharding pr. dokument er bygget: to PostgreSQL-shards på clusteret (de næste slides). Read replicas er dokumenteret som en beslutning og ikke valgt: de giver read-throughput, ikke kapacitet, og cachen absorberer allerede gentagne forespørgsler.', { accent: HEX.accent3, size: 14 });
 }
 
 {
-  const s = content('Z-axis design: sharding the index by document',
-    'The exam requires showing how a database could scale on the z-axis. This is a design, not code. The index is split by document into buckets and shards. A router in the API (ShardedDocumentIndex behind the same IDocumentIndex interface) sends each query to every shard, a scatter-gather, and merges the results by score, which is only a sort. The word table is replicated to every shard. I chose sharding by document over sharding by word because the score is a per-document count, so each shard can run the existing SQL unchanged; sharding by word needs a distributed sum.');
-  node(s, 0.9, 3.2, 2.3, 1.1, 'search-api\nShardedDocumentIndex\n(reception / router)', { line: C.accent1, bold: true, size: 13 });
-  node(s, 4.6, 1.5, 2.6, 1.1, 'Shard A\ndocuments in buckets 0-9\n+ copy of word table', { line: C.accent3, size: 13 });
-  node(s, 4.6, 3.2, 2.6, 1.1, 'Shard B\ndocuments in buckets 10-19\n+ copy of word table', { line: C.accent3, size: 13 });
-  node(s, 4.6, 4.9, 2.6, 1.1, 'Shard C\ndocuments in buckets 20-29\n+ copy of word table', { line: C.accent3, size: 13 });
-  arrow(s, 3.2, 3.55, 4.6, 2.1); arrow(s, 3.2, 3.75, 4.6, 3.75, 'scatter'); arrow(s, 3.2, 3.95, 4.6, 5.45);
-  node(s, 0.9, 5.0, 2.3, 0.9, 'indexer writers\nhash(document) → bucket → shard', { size: 12, line: C.accent6 });
-  card(s, 7.7, 1.5, 5.03, 2.3, 'Gain', 'Capacity grows with the number of shards; each query runs the existing SQL on every shard; the merge is just a sort by score.', { accent: HEX.accent4, size: 14 });
-  card(s, 7.7, 4.0, 5.03, 2.8, 'Cost and downsides', 'Every query touches every shard; resharding means moving buckets; the word table must be kept identical on all shards; more databases to back up and monitor.', { accent: HEX.accent5, size: 14 });
+  const s = content('Z-axis: sharding af indexet pr. dokument',
+    'Eksamen kræver, at man viser, hvordan en database scaler på z-axis. Det er bygget og kører med to shards; diagrammet viser det design, det følger. Indexet deles pr. dokument: en hash af url\'en giver én af 64 buckets, og en bucket hører til en shard (bucket modulo antallet af shards). En router i API\'en (ShardedDocumentIndex bag det samme IDocumentIndex-interface) sender hver forespørgsel til hver shard, en scatter-gather, og merger resultaterne efter score, hvilket kun er en sortering. Ord-tabellen er replikeret til hver shard. Ids kræver omtanke: hver shard har sine egne dokument-ids, så routeren tagger et dokument-id med dets shard-nummer, og word-ids udledes af en hash af ordet, så hver shard giver det samme ord det samme id; et database-tildelt id ville være forskelligt pr. shard, og søgningen ville bruge de forkerte ord. Jeg valgte sharding pr. dokument frem for pr. ord, fordi scoren er en count pr. dokument, så hver shard kan køre den eksisterende SQL uændret; sharding pr. ord kræver en distribueret sum.');
+  node(s, 0.9, 3.2, 2.3, 1.1, 'search-api\nShardedDocumentIndex\n(reception / router)', { line: BLUE, bold: true, size: 13 });
+  node(s, 4.6, 2.3, 2.6, 1.1, 'Shard 0 (postgresql-db)\nlige buckets: bucket % 2 = 0\n+ ord (hash-ids)', { line: HEX.accent3, size: 12 });
+  node(s, 4.6, 4.1, 2.6, 1.1, 'Shard 1 (postgresql-shard-1)\nulige buckets\n+ ord (hash-ids)', { line: HEX.accent3, size: 12 });
+  arrow(s, 3.2, 3.5, 4.6, 2.85, 'scatter'); arrow(s, 3.2, 4.0, 4.6, 4.65);
+  node(s, 0.9, 5.0, 2.3, 0.9, 'indexer writers\nhash(url) → 1 af 64 buckets → shard', { size: 12, line: HEX.accent6 });
+  card(s, 7.7, 1.5, 5.03, 2.3, 'Gain', 'Kapaciteten vokser med antallet af shards; hver forespørgsel kører den eksisterende SQL på hver shard; merget er blot en sortering efter score. Dokument-ids er tagget med deres shard; word-ids er en hash af ordet, så de passer på hver shard.', { accent: HEX.accent4, size: 14 });
+  card(s, 7.7, 4.0, 5.03, 2.8, 'Cost og ulemper', 'Hver forespørgsel rammer hver shard; resharding betyder at flytte buckets; word-ids er 64-bit hashes (bigint); flere databaser at tage backup af og monitorere.', { accent: HEX.accent5, size: 14 });
 }
 
 {
-  const s = content('Rolling updates and rollback',
-    'Rolling updates use maxSurge 1 and maxUnavailable 0 with readiness probes, so old pods keep serving while a new one starts. revisionHistoryLimit is 5 and each release is annotated with a change cause. The demo releases an image tag that does not exist: the new pod never becomes Ready, the old pods stay in the Service, 253 of 253 requests during the bad release returned 200, and one command rolled it back. The schema note: the indexer drops and recreates the tables, so if a release changed the schema, roll back the API and re-run the indexer.');
+  const s = content('Rolling updates og rollback',
+    'Rolling updates bruger maxSurge 1 og maxUnavailable 0 med readiness probes, så de gamle pods bliver ved med at servere, mens en ny starter. revisionHistoryLimit er 5, og hver release er annoteret med en change cause. Demoen releaser et image-tag, der ikke findes: den nye pod bliver aldrig Ready, de gamle pods bliver i Servicen, 253 af 253 requests under den dårlige release gav 200, og én kommando rullede tilbage. Schema-noten: indexeren dropper og genskaber tabellerne, så hvis en release ændrede schemaet, så rul API\'en tilbage og kør indexeren igen.');
   const text1 = [
     '=== 1. Bad release: image tag that does not exist',
     'search-api-854b459d86-dbdkc   0/1   ErrImageNeverPull',
@@ -739,88 +939,90 @@ divider('Evidence', 'Performance test, caching, the indexer and the database, wi
   ].join('\n');
   terminal(s, text1, 0.6, 1.4, 7.4, 5.3, 12);
   bullets(s, [
-    ['Strategy:', 'RollingUpdate, maxSurge 1, maxUnavailable 0, readiness probes on /healthz.'],
-    ['History:', 'revisionHistoryLimit 5, change-cause on every release.'],
-    ['Barrier:', 'a pod that is not Ready never receives traffic.'],
-    ['Schema:', 'roll back the API and re-run the indexer together.'],
-    ['Limit:', 'not tested under real user traffic; cannot catch a release that starts but is wrong (the flag covers that).'],
+    ['Strategi:', 'RollingUpdate, maxSurge 1, maxUnavailable 0, readiness probes på /healthz.'],
+    ['Historik:', 'revisionHistoryLimit 5, change-cause på hver release.'],
+    ['Barriere:', 'en pod, der ikke er Ready, får aldrig trafik.'],
+    ['Schema:', 'rul API\'en tilbage og kør indexeren igen sammen.'],
+    ['Grænse:', 'ikke testet under rigtig brugertrafik; kan ikke fange en release, der starter men er forkert (det dækker flaget).'],
   ], { x: 8.3, y: 1.4, w: 4.43, h: 5.3, fontSize: 14 });
 }
 
 // ======================================================================
-// PART 5: decisions, limits, questions
+// DEL 5: beslutninger, grænser, spørgsmål
 // ======================================================================
-newSection('Decisions and questions');
-divider('Decisions, limits and questions', 'The choices behind the system, what is not done, and the questions I should be ready for.', 'Backup section: prepare for the 15-20 minutes of questions.');
+newSection('Beslutninger og spørgsmål');
+divider('Beslutninger, grænser og spørgsmål', 'Valgene bag systemet, hvad der ikke er gjort, og de spørgsmål, jeg skal være klar til.', 'Backup-sektion: forbered de 15-20 minutters spørgsmål.');
 
 {
-  const s = content('Decisions and why',
-    'Each decision has a reason, a cost and a production alternative; the full text is in k8s/DECISIONS.md. Read the reasons through before the exam and change any you would not say yourself, because you have to defend them.');
-  table(s, ['Decision', 'Why', 'In production'], [
-    ['PostgreSQL in the cluster', 'One laptop; self-contained demo; the load test can measure it', 'A managed PostgreSQL, pinned images, real backups'],
-    ['Plain manifests + OpenTelemetry, not the guide\'s Helm charts', 'One collector to change backends; four small manifests are easy to explain', 'The charts, plus Alertmanager and longer retention'],
-    ['hostPath volume for the documents', 'Simplest volume both pods can read on one node', 'Object storage or a shared volume'],
-    ['RabbitMQ for the pipeline', 'Named in the exam; competing consumers and dead letters fit the job', 'A clustered broker with persistent queues'],
-    ['Search synchronous, indexing asynchronous', 'A user waits for search; nobody waits for one document', 'Same; search agents could be another consumer'],
-    ['No CPU limit on PostgreSQL', 'A 1 CPU limit throttled it and hid the pipeline scaling', 'Limits set from measurements, with headroom'],
-  ], { x: 0.6, y: 1.45, w: 12.13, colW: [3.5, 5.0, 3.63], rowH: [0.4, 0.8, 0.8, 0.8, 0.8, 0.8, 0.8], fontSize: 13 });
+  const s = content('Beslutninger og hvorfor',
+    'Hver beslutning har en grund, en cost og et produktionsalternativ; den fulde tekst står i k8s/DECISIONS.md. Læs grundene igennem før eksamen og ret dem, du ikke selv ville sige, for du skal forsvare dem.');
+  table(s, ['Beslutning', 'Hvorfor', 'I produktion'], [
+    ['PostgreSQL i clusteret', 'Én laptop; selvstændig demo; load testen kan måle den', 'En managed PostgreSQL, pinnede images, rigtige backups'],
+    ['Plain manifests + OpenTelemetry, ikke guidens Helm-charts', 'Én collector, så backends kan skiftes; fire små manifests er lette at forklare', 'Chartsene, plus Alertmanager og længere retention'],
+    ['hostPath-volume til dokumenterne', 'Det simpleste volume, begge pods kan læse på én node', 'Object storage eller et delt volume'],
+    ['RabbitMQ til pipelinen', 'Nævnt i eksamen; competing consumers og dead letters passer til opgaven', 'En klynget broker med persistente queues'],
+    ['Søgning synkron, indexing asynkron', 'En bruger venter på søgning; ingen venter på ét dokument', 'Det samme; søgeagenter kunne være endnu en consumer'],
+    ['Ingen CPU-limit på PostgreSQL', 'En limit på 1 CPU throttlede den og skjulte pipeline-scalingen', 'Limits sat ud fra målinger, med headroom'],
+    ['Shard indexet pr. dokument; word-ids fra en hash', 'Reads dominerer, og de langsomme forespørgsler er almindelige ord, som kun document sharding deler; en hash giver et ord det samme id på hver shard', 'En bucket-tabel til at flytte buckets, read replicas pr. shard, shard-aware alerts'],
+  ], { x: 0.6, y: 1.45, w: 12.13, colW: [3.5, 5.0, 3.63], rowH: [0.4, 0.7, 0.7, 0.7, 0.7, 0.7, 0.7, 0.8], fontSize: 13 });
 }
 
 {
-  const s = content('The scaling cube applied',
-    'X is cloning, Y is splitting the code or data by function, Z is splitting by request or by data of the same type. The API is cloned (x). Indexing is split into services (y) and each stage is cloned (x). The database z-axis is a design only.');
-  table(s, ['Axis', 'Search API', 'Indexing', 'Data'], [
-    ['X: clone', '2 identical pods behind a Service', 'Tokenizers and writers cloned independently', 'Read replicas documented, not adopted'],
-    ['Y: split by function', 'GUI and API are separate services', 'Crawler, tokenizer, writer are separate services joined by queues', '(not applicable)'],
-    ['Z: split by data', 'Not applied', 'Not applied', 'Sharding by document: designed, not built'],
+  const s = content('Scaling cube anvendt',
+    'X er kloning, Y er at splitte kode eller data efter funktion, Z er at splitte efter request eller efter data af samme type. API\'en er klonet (x). Indexing er splittet i services (y), og hvert trin er klonet (x). Database-z-axis er kun et design.');
+  table(s, ['Akse', 'Search API', 'Indexing', 'Data'], [
+    ['X: klon', '2 identiske pods bag en Service', 'Tokenizers og writers klones uafhængigt', 'Read replicas dokumenteret, ikke valgt'],
+    ['Y: split efter funktion', 'GUI og API er separate services', 'Crawler, tokenizer, writer er separate services forbundet af køer', '(ikke relevant)'],
+    ['Z: split efter data', 'Ikke anvendt', 'Ikke anvendt', 'Sharding pr. dokument: to PostgreSQL-shards, router i API\'en'],
   ], { x: 0.6, y: 1.5, w: 12.13, colW: [2.2, 3.1, 3.7, 3.13], rowH: [0.45, 1.1, 1.1, 1.1], fontSize: 14 });
-  text(s, 'Module 3 y-scale roadmap: interface and factory, copy the code behind an API, proxy it. The search logic is behind ISearchService and the GUI calls it over HTTP, so the first steps are in place; the pipeline stages use messages instead of an API and a proxy.', { x: 0.6, y: 5.9, w: 12.1, h: 1.0, fontSize: 15 });
+  text(s, 'Modul 3 y-scale-køreplan: interface og factory, kopiér koden bag en API, proxy den. Søgelogikken ligger bag ISearchService, og GUI\'en kalder den over HTTP, så de første trin er på plads; pipeline-trinnene bruger beskeder i stedet for en API og en proxy.', { x: 0.6, y: 5.9, w: 12.1, h: 1.0, fontSize: 15 });
 }
 
 {
-  const s = content('What is not done',
-    'Be honest about the gaps; the examiner will find them. Each has a reason and a next step.');
+  const s = content('Hvad der ikke er gjort',
+    'Vær ærlig om hullerne; censor finder dem. Hvert har en grund og et næste skridt.');
   bullets(s, [
-    ['Z-axis sharding:', 'designed, not built.'],
-    ['Alertmanager:', 'alerts show on the Prometheus page and the dashboard; nobody is notified.'],
-    ['RabbitMQ:', 'one pod, no persistence; a restart during a run was not tested (the Job would stop after two minutes without progress).'],
-    ['Search during a reindex:', 'incomplete, so the API is stopped first; a real system would swap in a new set of tables.'],
-    ['Redis outage:', 'every search takes about 4 s because Redis is tried twice; a circuit breaker is not built.'],
-    ['Autoscaling:', 'worker counts are set by hand; scaling on queue length (KEDA) is the next step.'],
-    ['Alerts exercised:', 'MetricsPipelineDown and ServerErrorRateHigh were only checked for loading, not made to fire.'],
-    ['Search agents, snippets, score, termnet:', 'descoped on purpose.'],
-  ], { x: 0.6, y: 1.4, w: 12.1, h: 5.4, fontSize: 17, paraSpaceAfter: 10 });
+    ['Sharding:', 'bygget med to shards og faste buckets; en ny shard betyder at ændre shard-listen og reindexe, og database-metrics har endnu ikke et shard-label.'],
+    ['Alertmanager:', 'alerts vises på Prometheus-siden og dashboardet; ingen bliver underrettet.'],
+    ['RabbitMQ:', 'én pod, ingen persistence; en genstart under en kørsel er ikke testet (Jobbet ville stoppe efter to minutter uden fremdrift).'],
+    ['Automatisk trigger for ét dokument:', 'opdateringen startes i hånden (submit-document.sh); intet overvåger mappen, og dokumentet sammenlignes ikke med den gemte version først.'],
+    ['Søgning under en reindex:', 'ufuldstændig, så API\'en stoppes først; et rigtigt system ville bytte et nyt sæt tabeller ind.'],
+    ['Redis-udfald:', 'hver søgning tager cirka 4 s, fordi Redis prøves to gange; en circuit breaker er ikke bygget.'],
+    ['Autoscaling:', 'worker-antal sættes i hånden; scaling efter kølængde (KEDA) er næste skridt.'],
+    ['Alerts afprøvet:', 'MetricsPipelineDown og ServerErrorRateHigh blev kun tjekket for at loade, ikke bragt til at udløse.'],
+    ['Søgeagenter, snippets, score, termnet:', 'fravalgt med vilje.'],
+  ], { x: 0.6, y: 1.4, w: 12.1, h: 5.4, fontSize: 16, paraSpaceAfter: 10 });
 }
 
 {
-  const s = content('Likely questions, and where the answers are',
-    'Use this as a revision list. The answer column is the short version; the files named have the detail.');
-  table(s, ['Question', 'Short answer', 'Where'], [
-    ['Why Redis, what is cached, what happens when it dies?', 'Cache-aside, 1 min sliding + 5 min absolute, 64 MB LRU; on failure the API falls back to PostgreSQL (slower, not broken)', 'k8s/CACHING.md'],
-    ['What was the bottleneck and how do you know?', 'The database path; and a CPU limit on the database was throttling it (884 of 4,045 periods)', 'k8s/PERFORMANCE-TEST.md'],
-    ['How would the database scale on the z-axis?', 'Shard by document into buckets, scatter-gather in the API, replicate the word table', 'k8s/DATABASE-SCALING.md'],
-    ['Why a message bus, and why RabbitMQ?', 'Decouples stages, scales them separately, survives worker crashes; RabbitMQ is named in the exam', 'k8s/INDEXING-PIPELINE.md'],
-    ['What if a worker dies or a message is bad?', 'Redelivery plus idempotent writes; retry once then dead-letter; tested live', 'k8s/INDEXING-PIPELINE.md'],
-    ['Secrets versus ConfigMaps?', 'Secrets are base64, not encrypted; generated by start.sh, never in git', 'c4reference/ decision log'],
-    ['Why is the document volume a hostPath?', 'Simplest on one node; production would use object storage or a shared volume', 'k8s/DECISIONS.md'],
-    ['How do you know something is wrong?', '9 alert rules, Grafana dashboard; no Alertmanager so nobody is notified', 'k8s/README.md, Alerting'],
+  const s = content('Sandsynlige spørgsmål, og hvor svarene er',
+    'Brug det som en repetitionsliste. Svar-kolonnen er den korte version; de nævnte filer har detaljerne.');
+  table(s, ['Spørgsmål', 'Kort svar', 'Hvor'], [
+    ['Hvorfor Redis, hvad caches, og hvad sker der, når den dør?', 'Cache-aside, 1 min sliding + 5 min absolut, 64 MB LRU; ved fejl falder API\'en tilbage til PostgreSQL (langsommere, ikke ødelagt)', 'k8s/CACHING.md'],
+    ['Hvad var flaskehalsen, og hvordan ved du det?', 'Database-stien; og en CPU-limit på databasen throttlede den (884 af 4.045 perioder)', 'k8s/PERFORMANCE-TEST.md'],
+    ['Hvordan scaler databasen på z-axis, og hvorfor pr. dokument?', 'Bygget: to shards, et dokument går til den shard, dets url hasher til; hver søgning fanner ud og merges. Pr. dokument, fordi de langsomme forespørgsler er almindelige ord, og kun det deler dem', 'k8s/DATABASE-SCALING.md'],
+    ['Hvorfor en message bus, og hvorfor RabbitMQ?', 'Afkobler trin, scaler dem hver for sig, overlever worker-crashes; RabbitMQ er nævnt i eksamen', 'k8s/INDEXING-PIPELINE.md'],
+    ['Hvad hvis en worker dør, eller en besked er dårlig?', 'Redelivery plus idempotente writes; ét retry så dead-letter; testet live', 'k8s/INDEXING-PIPELINE.md'],
+    ['Secrets mod ConfigMaps?', 'Secrets er base64, ikke krypteret; genereret af start.sh, aldrig i git', 'c4reference/ decision log'],
+    ['Hvorfor er dokumentvolumet en hostPath?', 'Det simpleste på én node; produktion ville bruge object storage eller et delt volume', 'k8s/DECISIONS.md'],
+    ['Hvordan ved du, at noget er galt?', '9 alert rules, Grafana-dashboard; ingen Alertmanager, så ingen underrettes', 'k8s/README.md, Alerting'],
   ], { x: 0.6, y: 1.4, w: 12.13, colW: [3.9, 6.0, 2.23], rowH: [0.38, 0.56, 0.56, 0.56, 0.56, 0.56, 0.56, 0.56, 0.56], fontSize: 12 });
 }
 
 {
-  const s = content('Numbers to remember',
-    'A cheat sheet. Know where each number came from.');
+  const s = content('Tal at huske',
+    'Et snydeark. Vid, hvor hvert tal kommer fra.');
   const stats = [
-    ['556', 'req/s at 16 workers, cache on (p95 42 ms)'],
-    ['0', 'errors in 68,325 requests'],
-    ['80 %', 'cache hit ratio (55,233 hits, 13,951 misses)'],
-    ['+7 %', 'throughput from the cache once the database is healthy'],
-    ['24.6 → 8.4 s', 'full reindex with 1+1 versus 8+8 workers'],
-    ['1.3 vs 9.6 ms', 'per document: tokenizer versus writer'],
-    ['3,034', 'documents; 25,258 words; 462,828 occurrences'],
-    ['4 s', 'per search with Redis down (and still no errors)'],
+    ['556', 'req/s ved 16 workers, cache on (p95 42 ms)'],
+    ['0', 'fejl i 68.325 requests'],
+    ['80 %', 'cache hit ratio (55.233 hits, 13.951 misses)'],
+    ['+7 %', 'throughput fra cachen, når databasen er sund'],
+    ['24,6 → 8,4 s', 'fuld reindex med 1+1 mod 8+8 workers (én database; to shards: 51 → 14 s med 1+1 mod 4+4)'],
+    ['1,5 mod 15 ms', 'pr. dokument: tokenizer mod writer, to shards (writer 9,6 ms med én database)'],
+    ['1.461 + 1.573', 'dokumenter på shard 0 + shard 1 (3.034; 462.828 occurrences)'],
+    ['4 s', 'pr. søgning med Redis nede (og stadig ingen fejl)'],
   ];
-  const accents = [C.accent1, C.accent4, C.accent2, C.accent5, C.accent6, C.accent3, C.accent1, C.accent2];
+  const accents = [C.accent1, C.accent4, C.accent6, C.accent5, C.accent3, C.accent1, C.accent5, C.accent4];
   stats.forEach((st, i) => {
     const col = i % 4, row = Math.floor(i / 4);
     stat(s, 0.6 + col * 3.07, 1.6 + row * 2.6, 2.9, st[0], st[1], accents[i], i >= 4 ? 30 : 44);
@@ -828,22 +1030,73 @@ divider('Decisions, limits and questions', 'The choices behind the system, what 
 }
 
 {
-  const s = content('Where everything is',
-    'Seven repositories under github.com/searchv2. The searchv2 repository holds the deployment, the documentation and this deck; each project has its own repository with its tests under tests/.');
-  table(s, ['Repository / folder', 'Contents'], [
+  const s = content('Hvor alting er',
+    'Syv repositories under github.com/searchv2. searchv2-repositoriet rummer deployment, dokumentationen og dette deck; hvert projekt har sit eget repository med sine tests under tests/.');
+  table(s, ['Repository / mappe', 'Indhold'], [
     ['searchv2', 'k8s/ (manifests, start.sh, docs), uml/, c4reference/, BACKLOG.md, presentation/'],
-    ['search-api', 'ASP.NET Core search API (Core, Application, Infrastructure, Api) and tests/SearchAPI.Tests'],
-    ['blazor-client-gui', 'Blazor Server GUI and tests/BlazorClientGui.Tests'],
-    ['indexer', 'The indexer: batch mode and the pipeline roles, with tests/Indexer.Tests'],
-    ['load-balancer', 'Own load balancer (docker compose only) and its tests'],
-    ['search-utilities, console-search', 'Shared search model and tokenizer; console client (out of scope)'],
+    ['search-api', 'ASP.NET Core search API (Core, Application, Infrastructure, Api) og tests/SearchAPI.Tests'],
+    ['blazor-client-gui', 'Blazor Server-GUI og tests/BlazorClientGui.Tests'],
+    ['indexer', 'Indexeren: batch-tilstand og pipeline-rollerne, med tests/Indexer.Tests'],
+    ['load-balancer', 'Egen load balancer (kun docker compose) og dens tests'],
+    ['search-utilities, console-search', 'Delt søgemodel og tokenizer; konsolklient (uden for scope)'],
   ], { x: 0.6, y: 1.45, w: 12.13, colW: [3.5, 8.63], rowH: [0.4, 0.65, 0.65, 0.65, 0.65, 0.65, 0.65], fontSize: 14 });
   text(s, [
     { text: 'Start: ', options: { bold: true } },
     { text: './k8s/start.sh   ', options: {} },
     { text: 'Tests: ', options: { bold: true } },
-    { text: 'python3 k8s/test-start.py · python3 k8s/smoke-test.py · dotnet test in each repository', options: {} },
+    { text: 'python3 k8s/test-start.py · python3 k8s/smoke-test.py · dotnet test i hvert repository', options: {} },
   ], { x: 0.6, y: 6.1, w: 12.1, h: 0.6, fontSize: 14 });
+}
+
+{
+  const s = content('Find det: kopier, scaling og rollouts',
+    'Lærerne vil spørge, hvor noget er defineret. Dette slide og de næste to svarer på det, med filen og linjerne. Linjerne blev læst den 28. november 2026 og flytter sig, hvis en fil redigeres, så hver række nævner også den nøgle, man kan søge efter. To kopier af search-API\'en: apps.yaml, replicas 2 på linje 7, bag en ClusterIP Service på linje 99 til 109. Rolling update uden nedetid: strategy, linje 92 til 96, maxSurge 1 og maxUnavailable 0. De tre probes er på linje 31 til 44. Hver pod har requests og en memory-limit og med vilje ingen CPU-limit på PostgreSQL og workers. To tokenizers og to writers er replicas 2 i indexer.yaml, linje 84 og 149; shard-hostene er variablen SEARCH_DB_SHARD_HOSTS i tre filer, og start.sh installerer én Helm release pr. shard på linje 93 til 96.');
+  table(s, ['Hvad du bliver spurgt om', 'Fil', 'Linjer og nøglen at søge efter'], [
+    ['To kopier af search-API\'en', 'k8s/apps.yaml', '7  replicas: 2 (Deployment search-api, 2-96); Service 99-109'],
+    ['Rolling update, ingen nedetid', 'k8s/apps.yaml', '92-96  strategy: RollingUpdate, maxSurge 1, maxUnavailable 0'],
+    ['Health checks', 'k8s/apps.yaml', '31-44  readiness, liveness, startup probes (blazor: 142-155)'],
+    ['CPU- og memory-requests, limits', 'k8s/apps.yaml, indexer.yaml, redis.yaml, rabbitmq.yaml, postgresql/custom-values.yaml', 'apps 24-29; indexer 61, 136, 199; redis 26-31; rabbitmq 52-57; postgresql 34-39'],
+    ['2 tokenizers og 2 writers', 'k8s/indexer.yaml', '84 og 149  replicas: 2; Jobbet (trin 1) er 6-11'],
+    ['To database-shards', 'k8s/start.sh, apps.yaml, indexer.yaml', 'start.sh 93-96 (én release pr. shard); SEARCH_DB_SHARD_HOSTS: apps 68, indexer 31 og 167'],
+    ['Redis og RabbitMQ: én pod hver', 'k8s/redis.yaml, rabbitmq.yaml', 'redis 7, rabbitmq 20  replicas: 1 (ikke scalet ud: DECISIONS.md 128)'],
+    ['Scale et trin i hånden', 'k8s/INDEXING-PIPELINE.md', '77  „Run it“: kubectl scale deployment/indexer-writer --replicas=4'],
+    ['Selve clusteret', 'k8s/start.sh', '33  minikube start: 4 CPUs, 6 GiB, én node'],
+  ], { x: 0.6, y: 1.4, w: 12.13, colW: [3.1, 3.6, 5.43], rowH: [0.34, 0.5, 0.5, 0.5, 0.5, 0.5, 0.5, 0.5, 0.5, 0.5], fontSize: 11 });
+  caption(s, 'Linjer læst 2026-11-28. Er en fil flyttet, så søg efter nøglen i sidste kolonne.', 0.6, 6.78, 12.1);
+}
+
+{
+  const s = content('Find det: volumes, config, secrets og porte',
+    'Hvor de mountede volumes og konfigurationen er. Dokumentmappen er et hostPath-volume: apps.yaml mounter det read-only ind i API\'en på linje 47 til 50 og definerer det på linje 84 til 88, peget på slash data slash searchv2-docs på noden; indexer-Jobbet og tokenizeren gør det samme i indexer.yaml; writeren behøver ingen filer. start.sh kopierer dokumenterne over på noden på linje 107 og 108. Hvorfor en hostPath, og hvad produktion ville bruge, står i DECISIONS.md linje 101. PostgreSQL får en PersistentVolumeClaim på 2 GiB fra Helm-værdierne, linje 28 og 29, så data overlever en pod-udskiftning. Redis og RabbitMQ har med vilje ingen persistence: Redis er kun en cache, og RabbitMQ-køerne ligger på en emptyDir, linje 75 og 76, som jeg anfører som en grænse. Feature-flaget er en ConfigMap mountet som en fil på slash config, så det kan ændres uden restart. Passwords er Secrets oprettet af start.sh og læst med secretKeyRef; de er ikke i repositoriet.');
+  table(s, ['Hvad du bliver spurgt om', 'Fil', 'Linjer og nøglen at søge efter'], [
+    ['Dokumentmappe, mountet read-only', 'k8s/apps.yaml, indexer.yaml', 'apps 47-50 mount, 84-88 volume (hostPath /data/searchv2-docs); indexer 21-24, 59-60 (Job), 96-99, 134-135 (tokenizer); writeren har ingen'],
+    ['Hvorfor hostPath, og produktionssvaret', 'k8s/DECISIONS.md', '101  „The document volume is a hostPath“'],
+    ['Kopiering af dokumenterne over på noden', 'k8s/start.sh', '107-108  minikube cp, så tar ind i /data/searchv2-docs'],
+    ['Database-storage, der overlever genstart', 'k8s/postgresql/custom-values.yaml', '28-29  persistence.size: 2Gi (en PVC); installeret pr. shard i start.sh 93-96'],
+    ['Ingen persistence, med vilje', 'k8s/redis.yaml, rabbitmq.yaml', 'redis 22  --save "" --appendonly no; rabbitmq 75-76  emptyDir'],
+    ['Feature flag mountet som en fil', 'k8s/feature-flags.yaml, apps.yaml', 'flags 1-9 (hvordan man skifter); apps 52-54 mount på /config, 89-91 volume'],
+    ['Secrets (passwords)', 'k8s/start.sh, postgresql/custom-values.yaml', 'oprettet: grafana 49, redis 58, rabbitmq 68, postgresql 75 og 83; brugt: secretKeyRef (apps 72, 79), existingSecret (values 12)'],
+    ['Namespaces, services, porte', 'k8s/namespaces.yaml, apps.yaml, start.sh', 'namespaces 1-29; search-api ClusterIP 99-109; blazor NodePort 174-184; port-forwards start.sh 131-136'],
+    ['Alerts og scrape targets', 'k8s/observability/alerts.yaml, prometheus.yaml', 'alerts: ni rules, 9-67; scrape targets: prometheus 9-13 (to PostgreSQL-shards); dashboard: observability/searchv2.json, paneler 22-30 er shard-sektionen'],
+  ], { x: 0.6, y: 1.3, w: 12.13, colW: [3.0, 3.1, 6.03], rowH: [0.34, 0.5, 0.5, 0.5, 0.5, 0.5, 0.5, 0.5, 0.5, 0.5], fontSize: 11 });
+  caption(s, 'Linjer læst 2026-11-28. Er en fil flyttet, så søg efter nøglen i sidste kolonne.', 0.6, 6.78, 12.1);
+}
+
+{
+  const s = content('Find det: kode og dokumenter',
+    'Koden og dokumenterne bag påstandene. Sharding: reglerne ligger i search-utilities, ShardRouter og WordId, fordi indexeren og API\'en skal være enige. Writeren router et dokument til dets shard i ShardedDocumentWriter, linje 31 til 42, og API\'en fanner en søgning ud i ShardedDocumentIndex, linje 32 til 41. Den idempotente write, som gør en gentaget besked harmløs, er PostgresDocumentWriter linje 35 til 76: slå dokumentet op på url, slet dets gamle occurrences, indsæt igen. Rollerne i indexer-imaget er case-grenene i Program.cs. Cache-levetiden, et minut sliding og fem minutter absolut, står i SearchController linje 28 og 29. For grundene bag et valg, dokumenterne: DECISIONS.md har ét afsnit pr. beslutning, DATABASE-SCALING.md sharding, INDEXING-PIPELINE.md pipelinen, og k8s-README\'en procedurerne.');
+  table(s, ['Hvad du bliver spurgt om', 'Fil', 'Linjer og nøglen at søge efter'], [
+    ['Hvordan et dokument vælger en shard; ids', 'search-utilities/ShardRouter.cs, WordId.cs', 'ShardRouter 17-49 (ShardFor, TagDocumentId); WordId 16'],
+    ['Writes går til den shard, der ejer dem', 'indexer/Infrastructure/Persistence/ShardedDocumentWriter.cs', '31-42  Write; registreret i Infrastructure/DependencyInjection.cs 26'],
+    ['En søgning går til hver shard', 'SearchAPI/Infrastructure/Persistence/ShardedDocumentIndex.cs', '32-41  GetDocuments, FanOut 66; registreret i Infrastructure/DependencyInjection.cs 16-20'],
+    ['At gentage en besked er harmløst', 'indexer/Infrastructure/Persistence/PostgresDocumentWriter.cs', '35-76  Write: ON CONFLICT (url) ved 47, slet gamle occurrences ved 58'],
+    ['Indexer-rollerne', 'indexer/Program.cs', '51-78  case batch, pipeline, tokenizer, writer, submit'],
+    ['Cache-levetid, flag til at slå den fra', 'SearchAPI/Api/Controllers/SearchController.cs; k8s/feature-flags.yaml', 'controller 28-29 (1 min sliding, 5 min absolut); flags 1-5'],
+    ['Grundene til hver beslutning', 'k8s/DECISIONS.md', 'afsnit ved 12, 27, 61, 80, 101, 115, 128 (principper, database, async, manifests, volume, build vs buy, Redis)'],
+    ['Sharding og pipelinen i dybden', 'k8s/DATABASE-SCALING.md, INDEXING-PIPELINE.md', 'scaling: z-axis 33, dashboard-tal 122, opsummering 156; pipeline: beslutninger 43, kørsel 77, to-shard-resultater 132, ét dokument 166, metrics 204, fejl 232'],
+    ['Procedurer: reindex, rollback, alerts', 'k8s/README.md', 'Alerting 539, Reindex safely 563, Updates and rollback 597, Troubleshooting 694'],
+  ], { x: 0.6, y: 1.4, w: 12.13, colW: [3.0, 4.1, 5.03], rowH: [0.34, 0.5, 0.5, 0.5, 0.5, 0.5, 0.5, 0.5, 0.5, 0.5], fontSize: 11 });
+  caption(s, 'Linjer læst 2026-11-28. Er en fil flyttet, så søg efter nøglen i sidste kolonne.', 0.6, 6.78, 12.1);
 }
 
 (async () => {

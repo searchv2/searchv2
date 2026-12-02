@@ -87,8 +87,13 @@ kubectl --context searchv2 apply -f k8s/rabbitmq.yaml
 kubectl --context searchv2 -n messaging rollout restart deployment/rabbitmq
 kubectl --context searchv2 -n messaging rollout status deployment/rabbitmq --timeout=300s
 helm repo add bitnami https://charts.bitnami.com/bitnami --force-update
-helm --kube-context searchv2 upgrade --install postgresql-db bitnami/postgresql --version 18.12.17 \
-  --namespace database --values k8s/postgresql/custom-values.yaml --wait --timeout 5m
+# The index is split over two PostgreSQL databases, the shards (k8s/DATABASE-SCALING.md): shard 0 keeps its old
+# release name, shard 1 is new. Both use the same values and the same credentials. The shard order must match
+# SEARCH_DB_SHARD_HOSTS in indexer.yaml and apps.yaml.
+for release in postgresql-db postgresql-shard-1; do
+  helm --kube-context searchv2 upgrade --install "$release" bitnami/postgresql --version 18.12.17 \
+    --namespace database --values k8s/postgresql/custom-values.yaml --wait --timeout 5m
+done
 kubectl --context searchv2 apply -k k8s
 
 # Stop readers before replacing either the document snapshot or the index tables.

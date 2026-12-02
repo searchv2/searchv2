@@ -33,9 +33,9 @@ object "entry : CacheEntry" as entry {
 
 object "service : SearchService" as service
 
-object "index : PostgresDocumentIndex" as index {
-  database = searchengine
-  host = postgresql-db.database
+object "index : ShardedDocumentIndex" as index {
+  shards = 2 (PostgresDocumentIndex each)
+  hosts = postgresql-db.database,\npostgresql-shard-1.database
 }
 
 object "reader : FileDocumentContentReader" as reader {

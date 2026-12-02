@@ -40,7 +40,7 @@ The following sections explain the architecture and equivalent manual steps.
 
 See the [C4 container and startup interaction diagrams](../c4reference/kubernetes-startup-c4.md)
 for the services, communication paths, and `start.sh` execution order.
-How the database could be scaled (read replicas and z-axis sharding) is described in
+How the database is scaled (z-axis sharding, built with two shards; read replicas as a decision) is described in
 [DATABASE-SCALING.md](DATABASE-SCALING.md). The indexing pipeline and its message bus are described in
 [INDEXING-PIPELINE.md](INDEXING-PIPELINE.md).
 
@@ -563,7 +563,9 @@ to about 5 minutes late.
 ## Reindex safely
 
 Reindexing **replaces the existing index**. The indexer Job drops/recreates
-tables and is not safe to run alongside queries. The tokenizer and writer workers must be
+the tables on both database shards and is not safe to run alongside queries. If the number of shards changes
+(a new release in `start.sh`, and its host in `SEARCH_DB_SHARD_HOSTS` in `indexer.yaml`, `apps.yaml` and
+`submit-document.sh`), a reindex is required, because the shard a document belongs to changes. The tokenizer and writer workers must be
 running (they idle between runs). Leave Blazor open only if you
 accept search failures during this maintenance window.
 

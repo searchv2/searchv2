@@ -28,6 +28,8 @@ spec:
         env:
         - name: SEARCH_DB_CONNECTION
           value: Host=postgresql-db.database.svc.cluster.local;Port=5432;Database=searchengine;Username=searcher;Gss Encryption Mode=Disable
+        - name: SEARCH_DB_SHARD_HOSTS
+          value: postgresql-db.database.svc.cluster.local,postgresql-shard-1.database.svc.cluster.local
         - name: SEARCH_DB_PASSWORD
           valueFrom:
             secretKeyRef:
@@ -102,6 +104,14 @@ spec:
         env:
         - name: OTEL_SERVICE_NAME
           value: indexer-tokenizer
+        # Each worker pod gets its own series: without an instance id the replicas export identical labels,
+        # Prometheus mixes their counters into one series and the rates are wrong.
+        - name: POD_NAME
+          valueFrom:
+            fieldRef:
+              fieldPath: metadata.name
+        - name: OTEL_RESOURCE_ATTRIBUTES
+          value: service.instance.id=$(POD_NAME)
         - name: OTEL_EXPORTER_OTLP_ENDPOINT
           value: http://otel-collector.devops.svc.cluster.local:4317
         - name: OTEL_EXPORTER_OTLP_PROTOCOL
@@ -154,6 +164,8 @@ spec:
         env:
         - name: SEARCH_DB_CONNECTION
           value: Host=postgresql-db.database.svc.cluster.local;Port=5432;Database=searchengine;Username=searcher;Gss Encryption Mode=Disable
+        - name: SEARCH_DB_SHARD_HOSTS
+          value: postgresql-db.database.svc.cluster.local,postgresql-shard-1.database.svc.cluster.local
         - name: SEARCH_DB_PASSWORD
           valueFrom:
             secretKeyRef:
@@ -161,6 +173,14 @@ spec:
               key: password
         - name: OTEL_SERVICE_NAME
           value: indexer-writer
+        # Each worker pod gets its own series: without an instance id the replicas export identical labels,
+        # Prometheus mixes their counters into one series and the rates are wrong.
+        - name: POD_NAME
+          valueFrom:
+            fieldRef:
+              fieldPath: metadata.name
+        - name: OTEL_RESOURCE_ATTRIBUTES
+          value: service.instance.id=$(POD_NAME)
         - name: OTEL_EXPORTER_OTLP_ENDPOINT
           value: http://otel-collector.devops.svc.cluster.local:4317
         - name: OTEL_EXPORTER_OTLP_PROTOCOL

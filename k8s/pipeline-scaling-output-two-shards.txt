@@ -1,0 +1,6 @@
+tokenizers  writers     seconds    docs/s
+1           1              43.8        69
+2           2              24.6       124
+4           4              13.8       220
+1           4              14.6       207
+4           1              51.7        59

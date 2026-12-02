@@ -1,5 +1,5 @@
-# Values for the Bitnami PostgreSQL chart (Guide M11.02), installed as release
-# postgresql-db in the database namespace:
+# Values for the Bitnami PostgreSQL chart (Guide M11.02), installed twice in the database namespace, once per
+# shard of the index: release postgresql-db (shard 0) and postgresql-shard-1 (shard 1), see DATABASE-SCALING.md:
 #   helm upgrade --install postgresql-db bitnami/postgresql --version 18.12.17 \
 #     --values k8s/postgresql/custom-values.yaml --namespace database
 # Passwords are not stored here: start.sh generates the postgresql-credentials

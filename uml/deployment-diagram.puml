@@ -61,11 +61,15 @@ node "Minikube node (profile searchv2: 1 node, 4 CPU, 6 GiB)" as minikube <<devi
   }
 
   node "Namespace: database" as nsdb <<namespace>> {
-    node "StatefulSet pod: postgresql-db-0\n(Helm release, Bitnami chart 18.12.17)" as pgpod <<pod>> {
-      node "postgresql (:5432)\ndatabase searchengine, user searcher" as pg <<container>>
+    node "StatefulSet pod: postgresql-db-0\nshard 0 (Helm release, Bitnami chart 18.12.17)" as pgpod <<pod>> {
+      node "postgresql (:5432)\ndatabase searchengine, user searcher\ndocuments with hash bucket on shard 0" as pg <<container>>
       artifact "bitnami/postgresql" as pgimg <<image>>
     }
     database "PersistentVolumeClaim 2 GiB\n(survives pod replacement)" as pvc <<volume>>
+    node "StatefulSet pod: postgresql-shard-1-0\nshard 1 (same chart and values)" as pgpod1 <<pod>> {
+      node "postgresql (:5432)\ndatabase searchengine, user searcher\ndocuments with hash bucket on shard 1" as pg1 <<container>>
+    }
+    database "PersistentVolumeClaim 2 GiB" as pvc1 <<volume>>
   }
 
   node "Namespace: devops (observability, emptyDir storage)" as nsops <<namespace>> {
@@ -86,9 +90,12 @@ blazor --> apisvc : "HTTP/JSON 8080\nPOST /api/search"
 apisvc --> api : HTTP 8080 (load balanced)
 
 ' --- data access
-api --> pg : "TCP 5432 (SQL, read-only use)\nusername searcher"
+api --> pg : "TCP 5432 (SQL, read-only use)\nsearch goes to every shard"
+api --> pg1 : "TCP 5432 (SQL, read-only use)"
 indexer --> pg : "TCP 5432 (SQL: reset schema, count)"
-writer --> pg : "TCP 5432 (SQL, one transaction per document)"
+indexer --> pg1 : "TCP 5432"
+writer --> pg : "TCP 5432 (one transaction per document\non the shard that owns it)"
+writer --> pg1 : "TCP 5432 (document, or only its words)"
 indexer --> mq : "AMQP 5672\npublish DocumentDiscovered"
 tokenizer --> mq : "AMQP 5672\nconsume DocumentDiscovered,\npublish DocumentTokenized"
 writer --> mq : "AMQP 5672\nconsume DocumentTokenized"
@@ -97,6 +104,7 @@ api ..> docs : read-only mount
 indexer ..> docs : read-only mount
 tokenizer ..> docs : read-only mount
 pg ..> pvc : data directory
+pg1 ..> pvc1 : data directory
 api ..> flags : mounted file /config
 api ..> pgsecret : env SEARCH_DB_PASSWORD
 indexer ..> pgsecret : env SEARCH_DB_PASSWORD

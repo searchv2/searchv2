@@ -89,7 +89,7 @@ kubectl --context searchv2 -n searchv2 scale deploy/search-api --replicas=2
 ```
 
 Say: x-axis for the code is just more replicas. The load test reaches 556 req/s with 0 errors and the API pods peak at about 1 core each, so on one 4-CPU laptop more replicas would help little. (The earlier conclusion that the database path was the bottleneck came from a CPU limit on PostgreSQL; see `PERFORMANCE-TEST.md`, section D.) Then open `k8s/DATABASE-SCALING.md`: read replicas (x-axis) and sharding by document
-(z-axis) with a scatter/gather router in the API, and the downsides.
+(z-axis) with a scatter/gather router in the API, and the downsides. It is built: two PostgreSQL shards; a document is stored on the shard its url hashes to, and every search is sent to both.
 
 The indexing side does scale. Open the RabbitMQ UI (http://localhost:15672, started by `start.sh`) or the
 Grafana panel "Indexing queues: messages waiting" and say: indexing is a pipeline, three stages joined by queues,

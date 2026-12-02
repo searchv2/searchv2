@@ -2,7 +2,7 @@
   "uid": "searchv2",
   "title": "SearchV2",
   "schemaVersion": 41,
-  "version": 4,
+  "version": 5,
   "refresh": "10s",
   "time": {
     "from": "now-15m",
@@ -678,6 +678,297 @@
       "fieldConfig": {
         "defaults": {
           "unit": "s"
+        },
+        "overrides": []
+      }
+    },
+    {
+      "id": 22,
+      "type": "row",
+      "title": "Performance and sharding (the index is split over two PostgreSQL databases)",
+      "collapsed": false,
+      "gridPos": {
+        "x": 0,
+        "y": 104,
+        "w": 24,
+        "h": 1
+      },
+      "panels": []
+    },
+    {
+      "id": 23,
+      "type": "bargauge",
+      "title": "Documents stored per shard",
+      "description": "How many documents each database shard held when the last reindex finished (reported by the indexer Job). A document goes to the shard its url hashes to, so the two bars should be close: the load is spread evenly. Compare with k8s/DATABASE-SCALING.md.",
+      "datasource": {
+        "type": "prometheus",
+        "uid": "prometheus"
+      },
+      "gridPos": {
+        "x": 0,
+        "y": 105,
+        "w": 12,
+        "h": 8
+      },
+      "targets": [
+        {
+          "refId": "A",
+          "datasource": {
+            "type": "prometheus",
+            "uid": "prometheus"
+          },
+          "expr": "last_over_time(searchv2_indexing_run_shard_documents{service_name=\"indexer-pipeline\"}[24h])",
+          "instant": true,
+          "legendFormat": "shard {{shard}}"
+        }
+      ],
+      "fieldConfig": {
+        "defaults": {
+          "min": 0,
+          "color": {
+            "mode": "continuous-BlPu"
+          },
+          "unit": "none"
+        },
+        "overrides": []
+      },
+      "options": {
+        "orientation": "horizontal",
+        "displayMode": "gradient",
+        "reduceOptions": {
+          "calcs": [
+            "lastNotNull"
+          ],
+          "fields": "",
+          "values": false
+        },
+        "showUnfilled": true,
+        "valueMode": "color",
+        "namePlacement": "auto"
+      }
+    },
+    {
+      "id": 24,
+      "type": "bargauge",
+      "title": "Database size per shard",
+      "description": "Size of the searchengine database on each shard (postgres-exporter). Each shard holds roughly half of the index.",
+      "datasource": {
+        "type": "prometheus",
+        "uid": "prometheus"
+      },
+      "gridPos": {
+        "x": 12,
+        "y": 105,
+        "w": 12,
+        "h": 8
+      },
+      "targets": [
+        {
+          "refId": "A",
+          "datasource": {
+            "type": "prometheus",
+            "uid": "prometheus"
+          },
+          "expr": "label_replace(label_replace(pg_database_size_bytes{datname=\"searchengine\"},\"shard\",\"0\",\"instance\",\"postgresql-db-metrics.*\"),\"shard\",\"$1\",\"instance\",\"postgresql-shard-([0-9]+)-metrics.*\")",
+          "instant": true,
+          "legendFormat": "shard {{shard}}"
+        }
+      ],
+      "fieldConfig": {
+        "defaults": {
+          "min": 0,
+          "color": {
+            "mode": "continuous-BlPu"
+          },
+          "unit": "bytes"
+        },
+        "overrides": []
+      },
+      "options": {
+        "orientation": "horizontal",
+        "displayMode": "gradient",
+        "reduceOptions": {
+          "calcs": [
+            "lastNotNull"
+          ],
+          "fields": "",
+          "values": false
+        },
+        "showUnfilled": true,
+        "valueMode": "color",
+        "namePlacement": "auto"
+      }
+    },
+    {
+      "id": 25,
+      "type": "timeseries",
+      "title": "Transactions per second, by shard (reads and writes)",
+      "description": "Committed transactions per second on each shard (postgres-exporter). It counts every transaction, so searches (one or more per query, on both shards) and reindex writes both show up. During a reindex a document costs one transaction on its own shard plus one short words-only transaction on every other shard, so both shards are busy; during a search load the two lines are nearly equal because every search goes to both.",
+      "datasource": {
+        "type": "prometheus",
+        "uid": "prometheus"
+      },
+      "gridPos": {
+        "x": 0,
+        "y": 113,
+        "w": 12,
+        "h": 8
+      },
+      "targets": [
+        {
+          "refId": "A",
+          "expr": "sum by (shard) (label_replace(label_replace(rate(pg_stat_database_xact_commit{datname=\"searchengine\"}[30s]),\"shard\",\"0\",\"instance\",\"postgresql-db-metrics.*\"),\"shard\",\"$1\",\"instance\",\"postgresql-shard-([0-9]+)-metrics.*\"))",
+          "legendFormat": "shard {{shard}}"
+        }
+      ],
+      "fieldConfig": {
+        "defaults": {
+          "unit": "ops"
+        },
+        "overrides": []
+      }
+    },
+    {
+      "id": 26,
+      "type": "timeseries",
+      "title": "Rows inserted per second, by shard",
+      "description": "Rows inserted per second on each shard (postgres-exporter): documents, words and word occurrences together. Roughly equal lines mean the data is spread evenly.",
+      "datasource": {
+        "type": "prometheus",
+        "uid": "prometheus"
+      },
+      "gridPos": {
+        "x": 12,
+        "y": 113,
+        "w": 12,
+        "h": 8
+      },
+      "targets": [
+        {
+          "refId": "A",
+          "expr": "sum by (shard) (label_replace(label_replace(rate(pg_stat_database_tup_inserted{datname=\"searchengine\"}[30s]),\"shard\",\"0\",\"instance\",\"postgresql-db-metrics.*\"),\"shard\",\"$1\",\"instance\",\"postgresql-shard-([0-9]+)-metrics.*\"))",
+          "legendFormat": "shard {{shard}}"
+        }
+      ],
+      "fieldConfig": {
+        "defaults": {
+          "unit": "ops"
+        },
+        "overrides": []
+      }
+    },
+    {
+      "id": 27,
+      "type": "timeseries",
+      "title": "Time per write on a shard: document vs words only",
+      "description": "Average time the writer spent on one write, per shard (reported by the writer workers). 'document' is the transaction that stores a document and its occurrences on the shard that owns it; 'words' is the extra words-only transaction on each other shard. The words line is the price of keeping the whole word list on every shard.",
+      "datasource": {
+        "type": "prometheus",
+        "uid": "prometheus"
+      },
+      "gridPos": {
+        "x": 0,
+        "y": 121,
+        "w": 12,
+        "h": 8
+      },
+      "targets": [
+        {
+          "refId": "A",
+          "expr": "sum by (shard, part) (rate(searchv2_indexing_shard_write_duration_seconds_sum[1m])) / sum by (shard, part) (rate(searchv2_indexing_shard_write_duration_seconds_count[1m]))",
+          "legendFormat": "shard {{shard}} — {{part}}"
+        }
+      ],
+      "fieldConfig": {
+        "defaults": {
+          "unit": "s"
+        },
+        "overrides": []
+      }
+    },
+    {
+      "id": 28,
+      "type": "timeseries",
+      "title": "Search time in the database, by shard (average)",
+      "description": "Average time the search API spent in the main search query (GetDocuments) on each shard. Every search goes to both shards at the same time, so the search takes about as long as the slower of the two lines.",
+      "datasource": {
+        "type": "prometheus",
+        "uid": "prometheus"
+      },
+      "gridPos": {
+        "x": 12,
+        "y": 121,
+        "w": 12,
+        "h": 8
+      },
+      "targets": [
+        {
+          "refId": "A",
+          "expr": "sum by (shard) (rate(searchv2_database_operation_duration_seconds_sum{operation=\"GetDocuments\",shard=~\".+\"}[1m])) / sum by (shard) (rate(searchv2_database_operation_duration_seconds_count{operation=\"GetDocuments\",shard=~\".+\"}[1m]))",
+          "legendFormat": "shard {{shard}}"
+        }
+      ],
+      "fieldConfig": {
+        "defaults": {
+          "unit": "s"
+        },
+        "overrides": []
+      }
+    },
+    {
+      "id": 29,
+      "type": "timeseries",
+      "title": "Search time in the database, by shard (95th percentile)",
+      "description": "95th percentile of the main search query (GetDocuments) per shard, from the histogram the API reports (bucket boundaries from 0.5 ms to 5 s).",
+      "datasource": {
+        "type": "prometheus",
+        "uid": "prometheus"
+      },
+      "gridPos": {
+        "x": 0,
+        "y": 129,
+        "w": 12,
+        "h": 8
+      },
+      "targets": [
+        {
+          "refId": "A",
+          "expr": "histogram_quantile(0.95, sum by (le, shard) (rate(searchv2_database_operation_duration_seconds_bucket{operation=\"GetDocuments\",shard=~\".+\"}[1m])))",
+          "legendFormat": "shard {{shard}}"
+        }
+      ],
+      "fieldConfig": {
+        "defaults": {
+          "unit": "s"
+        },
+        "overrides": []
+      }
+    },
+    {
+      "id": 30,
+      "type": "timeseries",
+      "title": "Searches per second (API)",
+      "description": "Requests per second the search API answers, for comparison with the shard lines. The 95th percentile request duration is panel 2 at the top.",
+      "datasource": {
+        "type": "prometheus",
+        "uid": "prometheus"
+      },
+      "gridPos": {
+        "x": 12,
+        "y": 129,
+        "w": 12,
+        "h": 8
+      },
+      "targets": [
+        {
+          "refId": "A",
+          "expr": "sum(rate(http_server_request_duration_seconds_count{service_name=\"search-api\",http_route=\"api/Search\"}[30s]))",
+          "legendFormat": "requests/s"
+        }
+      ],
+      "fieldConfig": {
+        "defaults": {
+          "unit": "reqps"
         },
         "overrides": []
       }

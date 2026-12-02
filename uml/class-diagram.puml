@@ -70,7 +70,8 @@ package "SearchAPI" as api {
     SearchHit --> "1" Document
   }
   package "Infrastructure layer" as infra {
-    class PostgresDocumentIndex
+    class PostgresDocumentIndex <<one shard>>
+    class ShardedDocumentIndex <<fans out to every shard>>
     class InMemoryDocumentIndex
     class FileDocumentContentReader
   }
@@ -110,6 +111,8 @@ class "Document corpus (.txt files)" as fs <<file system>>
 SearchService .up.|> ISearchService
 DocumentService .up.|> IDocumentService
 PostgresDocumentIndex .up.|> IDocumentIndex
+ShardedDocumentIndex .up.|> IDocumentIndex
+ShardedDocumentIndex o-- "1..*" PostgresDocumentIndex : one per shard
 InMemoryDocumentIndex .up.|> IDocumentIndex
 FileDocumentContentReader .up.|> IDocumentContentReader
 

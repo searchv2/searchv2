@@ -7,12 +7,16 @@ the C4 container diagrams live in `../c4reference/`.
 | --- | --- |
 | `class-diagram.puml` | Classes and interfaces of the Blazor client, SearchAPI (onion layers, Redis cache, feature flag) and the shared SearchUtilities model, in the style of Modul 2 "Class diagram - version 2". |
 | `class-diagram-indexer.puml` | The Indexer: the batch indexing service and the three-stage message-driven pipeline (coordinator, tokenizer, writer), their ports, messages and the Postgres/RabbitMQ/file implementations. Split from the diagram above to keep both readable. |
+| `indexing-before.puml` | Sequence diagram of the old indexer: one process, one document after another, a full rebuild for any change. |
+| `indexing-after.puml` | Sequence diagram of the current pipeline (full reindex): coordinator, queues, tokenizers, writers, dead letters. |
+| `sharding.puml` | Sequence diagram of the index split over two PostgreSQL shards: a write goes to the shard the url hashes to, a search fans out to every shard and is merged. |
+| `indexing-single-document.puml` | Sequence diagram of updating one added, changed or deleted document with the `submit` role. |
 | `object-diagram.puml` | A snapshot of the objects alive while `search-api-1` answers one search for "apple" (a cache miss), including the Redis cache entry and the `SearchCache` feature flag. |
 | `deployment-diagram.puml` | The Kubernetes deployment on Minikube (including RabbitMQ and the pipeline workers): namespaces, pods, images, volumes, ConfigMap/Secrets, ports and protocols, in the notation of Modul 7. |
 
 The console client is out of scope, as everywhere else in this project.
 
-Each `.puml` has a rendered `.png` and `.svg` next to it. All four were re-rendered on 2026-11-27 with PlantUML 1.2026.x (jar version 8059), after the indexing pipeline, RabbitMQ and the workers were added to `class-diagram-indexer` and `deployment-diagram`.
+Each `.puml` has a rendered `.png` and `.svg` next to it. The eight were rendered on 2026-11-27 with PlantUML 1.2026.x (jar version 8059), after the indexing pipeline, RabbitMQ and the workers were added to `class-diagram-indexer` and `deployment-diagram`.
 
 ## Rendering
 

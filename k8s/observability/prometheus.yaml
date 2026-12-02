@@ -8,7 +8,9 @@ scrape_configs:
       - targets: ['otel-collector:8889']
   - job_name: postgresql
     static_configs:
-      - targets: ['postgresql-db-metrics.database.svc.cluster.local:9187']
+      - targets:
+          - postgresql-db-metrics.database.svc.cluster.local:9187
+          - postgresql-shard-1-metrics.database.svc.cluster.local:9187
   - job_name: rabbitmq
     # The detailed endpoint has per-queue metrics; the default one only has totals.
     metrics_path: /metrics/detailed

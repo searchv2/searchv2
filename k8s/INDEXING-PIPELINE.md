@@ -34,8 +34,11 @@ scaled on its own, and can fail without taking the others down.
 | 2. Tokenizer | Deployment `indexer-tokenizer` (role `tokenizer`) | Reads the file, extracts the distinct normalised words (the same code the batch indexer uses) and publishes `DocumentTokenized`. | `kubectl scale`, stateless |
 | 3. Writer | Deployment `indexer-writer` (role `writer`) | Writes the document, its words and occurrences to PostgreSQL in one transaction. | `kubectl scale`, safe in parallel |
 
-One image, `searchv2-indexer`, runs in four roles chosen by its first argument: `batch` (the original
-single-process indexer, still the default, used by docker compose), `pipeline`, `tokenizer` and `writer`.
+One image, `searchv2-indexer`, runs in five roles chosen by its first argument: `batch` (the original
+single-process indexer, still the default, used by docker compose), `pipeline`, `tokenizer`, `writer` and `submit` (one document, see below).
+
+The diagrams are in `../uml/`: `indexing-before.puml` (the single process), `indexing-after.puml` (the pipeline) and
+`indexing-single-document.puml` (the update below).
 
 ## Decisions and why
 
@@ -47,7 +50,9 @@ single-process indexer, still the default, used by docker compose), `pipeline`, 
   two instances would hand out the same ids. The tables now use identity columns, and a word is inserted with
   `INSERT ... ON CONFLICT (name) DO NOTHING` followed by a lookup, so any number of writers can add words
   at the same time without duplicates. The batch indexer still works against the same schema because the
-  identity columns accept explicit ids. SearchAPI is unchanged: it reads the same three tables.
+  identity columns accept explicit ids. SearchAPI is unchanged: it reads the same three tables. This suits one database; with the sharded
+  design in [DATABASE-SCALING.md](DATABASE-SCALING.md), "Ids across shards", word ids would be derived from the word and
+  document ids tagged with their shard.
 * **At-least-once delivery, so every write is idempotent.** A message is acknowledged only after the
   transaction has committed. If a worker dies, the broker delivers the message to another worker, so a
   document can arrive twice. The writer looks the document up by its unique `url`, deletes its old
@@ -124,10 +129,83 @@ What this shows:
   the "the database is the bottleneck" finding in [PERFORMANCE-TEST.md](PERFORMANCE-TEST.md), which was
   measured with an even smaller one (the chart's default 150m CPU).
 
+## Results with two database shards
+
+The same measurement after the index was split over two PostgreSQL shards (see
+[DATABASE-SCALING.md](DATABASE-SCALING.md)), same 3,034 documents, same laptop, one run per row, from
+`pipeline-scaling-output-two-shards.txt`. The earlier single-database numbers are in the table above.
+
+| Tokenizers | Writers | Seconds, one database | Seconds, two shards | Ratio |
+| --- | --- | --- | --- | --- |
+| 1 | 1 | 24.6 | 43.8 | 1.8 |
+| 2 | 2 | 12.7 | 24.6 | 1.9 |
+| 4 | 4 | 10.4 | 13.8 | 1.3 |
+| 1 | 4 | 9.5 | 14.6 | 1.5 |
+| 4 | 1 | 23.5 | 51.7 | 2.2 |
+
+Sharding makes the **full reindex slower**, by 1.3 to 2.2 times at the same worker counts. The writers were already
+the bottleneck, and with shards each document costs a writer more: besides the document's own transaction it makes
+one extra short transaction on every other shard to add the words (`EnsureWords`). The first run after the cluster
+was started (2+2, 28.1 s) was in the same range. Adding writers still helps (4+4 is 3.2 times faster than 1+1).
+
+Where the extra time goes, measured per shard on the dashboard (panel "Time per write on a shard", see
+"Metrics on the dashboard"): the write of a document on its own shard takes about 10.5 to 12 ms, and the words-only
+write on each other shard about 4.2 to 5 ms. Together that is about 15 to 16 ms per document, which matches the
+15 to 16 ms per document the writer stage reports (panel "Indexing time per document by stage"). With one database
+the writer took about 9.6 ms (measured on an earlier day). So of the roughly 6 ms increase, about 4.5 ms is the extra
+words write, and the rest is the document write itself being a little slower (the two PostgreSQL pods share one
+laptop). The two shards do equal work: about 8 to 10 thousand rows inserted per second on each.
+
+What this does not show: the old single-database numbers are from a different day on the same machine, so the
+comparison is not controlled, and the cost was not isolated by running the new writer against one shard. A cheap
+improvement would be for a writer to remember which words it has already added to the other shards; it is not built
+because a reindex resets the tables from another process, so such a memory could go stale and leave a shard without
+a word, which would make searches wrong. The cost is paid once per reindex. Search latency per shard is measured
+(see DATABASE-SCALING.md, "Performance on the dashboard"), but it was not compared with a single database.
+
+## One document: add, change or delete
+
+A full run replaces the whole index, which is the wrong tool when one file changes. The `submit` role updates
+one document and leaves every other document searchable:
+
+```sh
+./k8s/submit-document.sh enron/inbox/42.txt    # path inside the document folder
+```
+
+It runs a short Job (`dotnet indexer.dll submit /data/docs/<path>`) that does one of two things:
+
+* **The file exists** (new, changed or unchanged): it publishes the same `DocumentDiscovered` message a full run
+  uses, without purging the queues or resetting the schema. The normal tokenizer and writer handle it. The writer
+  already replaces a document by its unique `url` and swaps its occurrences in one transaction, so no new write path was needed.
+* **The file is gone**: it deletes the document's occurrences and then the document in one transaction
+  (`IDocumentWriter.Remove`). Nothing is published; one statement does not need a queue. If the file was never
+  indexed it says so and exits with 1.
+
+Decisions:
+
+* **Words are not deleted.** A word that no document uses any more stays in `word`. Deleting it could race with a
+  writer that has just inserted the word for another document (a foreign-key error or a lost occurrence), and
+  an unused word finds no documents, so search results are right. A full reindex clears them.
+* **Same path checks as the workers.** The submitter only accepts files inside the document folder and with an
+  indexed extension, so it cannot be used to touch other paths.
+* **Results can be 5 minutes old.** SearchAPI caches a result for up to 5 minutes (absolute expiry), so a changed
+  document can show up that late. This is the same trade-off as for any cached search.
+* **No comparison with the stored version.** An unchanged file is indexed again, which is harmless and cheap.
+* **With shards** the document goes to the shard its url hashes to, so an update is still one transaction on one shard.
+
+Tested with unit tests (`DocumentSubmitterTests`: exists, deleted, never indexed) and, with
+`SEARCH_DB_TEST_CONNECTION` set, a PostgreSQL test that edits a document (the removed word's occurrence is gone,
+the new one is there, other documents are untouched) and removes one. **Run on the Minikube cluster (two shards)
+on 2026-11-28:** a new file added to the node's copy of the documents and submitted was stored on shard 1 only and
+found by a search; the first search for it, made before the submit, had cached an empty answer, which is the
+5-minute cache effect above (a different query found it at once). After the file was deleted and submitted again the
+job reported "removed it from the index", and the shards held 1,461 and 1,573 documents again.
+
 ## Metrics on the dashboard
 
 The pipeline reports its own timings through the same OpenTelemetry Collector as the API, so the numbers in
-this document are also on the Grafana dashboard (panels 16 to 21):
+this document are also on the Grafana dashboard (panels 16 to 21; the per-shard panels 22 to 30 are listed in
+[DATABASE-SCALING.md](DATABASE-SCALING.md), "Performance on the dashboard"):
 
 | Panel | Source | Shows |
 | --- | --- | --- |
@@ -142,8 +220,14 @@ The code uses only `System.Diagnostics.Metrics` (`IndexerMetrics`); the OpenTele
 `Program.cs` and is switched on by `OTEL_EXPORTER_OTLP_ENDPOINT`, so docker compose and a local run export
 nothing. The Job records the worker counts from the queue's consumer counts when the run ends. Prometheus keeps
 the run results for 24 hours, so the "last reindex" bars show the runs of the last day. Measured on the live
-cluster: a tokenizer takes about 1.3 ms per document and a writer about 9.6 ms, which is the writer bottleneck
-in numbers. Screenshots: `presentation/screenshots/grafana-indexing-*.png`.
+cluster: a tokenizer takes about 1.3 to 1.6 ms per document and a writer about 15 to 16 ms with two shards (about 9.6 ms
+with one database), which is the writer bottleneck in numbers. Screenshots: `presentation/screenshots/grafana-indexing-*.png` (one database) and `grafana-perf-*.png`,
+`grafana-shards-*.png` (two shards, taken with `presentation/screenshot-dashboard.js`).
+
+One fix worth knowing: the worker Deployments now set `OTEL_RESOURCE_ATTRIBUTES=service.instance.id=$(POD_NAME)` (in
+`indexer.yaml`). Without it the two tokenizer pods exported identical labels, Prometheus mixed their counters into one
+series, and the per-stage rates were wrong (the tokenizer showed 72,208 documents in 20 minutes when about 9,000
+were processed). Each replica now has its own series.
 
 ## Failures
 
@@ -175,6 +259,6 @@ Three rules were added to `observability/alerts.yaml` (see [README.md](README.md
   custom metric) is the natural next step and is not built.
 * **Only `.txt` files.** Another document type would be a new stage between discovery and tokenising that
   turns the file into text; the messages and queues would not change.
-* **Incremental updates.** A run still replaces the whole index. The idempotent write makes re-indexing a
-  single document possible (publish one message), but nothing triggers it.
+* **Automatic updates.** One document can be updated (see above), but by hand: nothing watches the document
+  folder or an upload endpoint, and unused words are not cleaned up between full runs.
 * **Logs.** The workers log to standard output only (not to Loki); their metrics go to the Collector, see "Metrics on the dashboard".

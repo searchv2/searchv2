@@ -1,0 +1,48 @@
+@startuml indexing-after
+title SearchV2 - Indexing now: three stages connected by RabbitMQ queues (full reindex)
+skinparam shadowing false
+skinparam sequenceMessageAlign left
+skinparam responseMessageBelowArrow true
+
+actor Operator
+participant "Stage 1\nCoordinator (Job)" as coord
+queue "discovered" as qd
+participant "Stage 2\nTokenizer (x N)" as tok
+queue "tokenized" as qt
+participant "Stage 3\nWriter (x N)" as wr
+queue "failed\n(dead letters)" as qf
+database "Document corpus" as fs
+database "PostgreSQL" as db
+
+Operator -> coord : run Job
+activate coord
+coord -> qd : purge all queues
+coord -> db : reset schema
+loop for every file
+  coord -> qd : DocumentDiscovered(url, createdAt)
+  note right: path and date only, never the content
+end
+
+par competing consumers, scaled with kubectl scale
+  qd -> tok : DocumentDiscovered
+  tok -> fs : read file
+  tok -> qt : DocumentTokenized(url, createdAt, words)
+  qt -> wr : DocumentTokenized
+  wr -> db : one transaction: upsert document,\nreplace its occurrences, insert missing words
+  wr --> qt : ack, after commit
+else a handler throws twice
+  tok -> qf : dead-letter with history
+end
+
+loop until indexed + failed = published
+  coord -> db : count documents
+  coord -> qf : count failed
+end
+coord --> Operator : result (published, indexed, failed, workers)
+deactivate coord
+
+note over wr, db
+  At-least-once delivery: the write is idempotent (looked up by unique url),
+  so a document that arrives twice changes nothing. Ids come from the database.
+end note
+@enduml

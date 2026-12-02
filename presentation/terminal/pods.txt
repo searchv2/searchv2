@@ -1,16 +1,17 @@
 $ kubectl get pods -A   (application namespaces)
-caching    redis-56d8c68959-zqfxt                   1/1   Running
-database   postgresql-db-0                          2/2   Running
-devops     grafana-5f699fd5d8-b6vcg                 1/1   Running
+caching    redis-66f8d555f7-dsjzm                   1/1   Running
+database   postgresql-db-0                          2/2   Running   (shard 0)
+database   postgresql-shard-1-0                     2/2   Running   (shard 1)
+devops     grafana-6bf4d4f67f-wm6nk                 1/1   Running
 devops     loki-58ff4bbf4f-s6qhn                    1/1   Running
 devops     otel-collector-79dc97df9d-2587w          1/1   Running
-devops     prometheus-db9f8ff4f-z6pp2               1/1   Running
-messaging  rabbitmq-695869646c-hgdzr                1/1   Running
-searchv2   blazor-86cfd6dbdb-h4hdq                  1/1   Running
-searchv2   indexer-csvgv                            0/1   Completed
-searchv2   indexer-tokenizer-69677565f5-7jf5x       1/1   Running
-searchv2   indexer-tokenizer-69677565f5-h27f2       1/1   Running
-searchv2   indexer-writer-579946865f-2gr2j          1/1   Running
-searchv2   indexer-writer-579946865f-qgj5j          1/1   Running
-searchv2   search-api-c7f4d65c7-fw2wx               1/1   Running
-searchv2   search-api-c7f4d65c7-mrnf9               1/1   Running
+devops     prometheus-c798745c6-lscql               1/1   Running
+messaging  rabbitmq-69485c7b6f-ds6dt                1/1   Running
+searchv2   blazor-844cd746ff-pf2bj                  1/1   Running
+searchv2   indexer-z8xrc                            0/1   Completed
+searchv2   indexer-tokenizer-7b76c4d499-lcjfj       1/1   Running
+searchv2   indexer-tokenizer-7b76c4d499-rql4r       1/1   Running
+searchv2   indexer-writer-845fdccd86-jb5w2          1/1   Running
+searchv2   indexer-writer-845fdccd86-kwmrq          1/1   Running
+searchv2   search-api-9c7b9974c-b9gbl               1/1   Running
+searchv2   search-api-9c7b9974c-cc4dv               1/1   Running

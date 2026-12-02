@@ -1,0 +1,33 @@
+@startuml sharding
+title SearchV2 - The index split over two PostgreSQL shards (z-axis): write and search
+skinparam shadowing false
+skinparam sequenceMessageAlign left
+skinparam responseMessageBelowArrow true
+
+participant "Writer" as wr
+database "Shard 0" as s0
+database "Shard 1" as s1
+participant "SearchAPI\nShardedDocumentIndex" as api
+actor "User" as user
+
+== Write: a document goes to the one shard its url hashes to ==
+wr -> wr : shard = (SHA-256(url) % 64 bucket) % 2
+note right of wr: example: this document belongs to shard 1
+wr -> s0 : words only (id = hash of the word),\nin a short transaction
+wr -> s1 : one transaction: document, its occurrences,\nand the words (same ids as on shard 0)
+
+== Search: every shard answers for its own documents ==
+user -> api : search "alpha beta"
+api -> s0 : GetWordIds (words are on every shard)
+s0 --> api : word ids (the same on both shards)
+par in parallel
+  api -> s0 : docId, count per document of shard 0
+  api -> s1 : docId, count per document of shard 1
+end
+note over api
+  Merge: tag each document id with its shard (shard << 24 | id),
+  concatenate, sort by count. Every document is on one shard,
+  so its count is already complete. A failing shard fails the search.
+end note
+api --> user : ranked hits
+@enduml

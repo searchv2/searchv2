@@ -1,0 +1,33 @@
+@startuml indexing-before
+title SearchV2 - Indexing before the pipeline: one process, one document after another
+skinparam shadowing false
+skinparam sequenceMessageAlign left
+skinparam responseMessageBelowArrow true
+
+actor Operator
+participant "Indexer\n(batch, one process)" as idx
+database "Document corpus\n(.txt files)" as fs
+database "PostgreSQL\ndocument, word, occ" as db
+
+Operator -> idx : run (Job or docker compose)
+activate idx
+idx -> db : drop and recreate tables
+loop for every file in the folder
+  idx -> fs : read file
+  fs --> idx : content
+  idx -> idx : extract distinct words
+  note right of idx
+    ids come from counters in memory,
+    so a second instance would hand out
+    the same ids: it cannot be scaled
+  end note
+end
+idx -> db : write all words, documents and occurrences
+idx --> Operator : statistics (documents, distinct words, time)
+deactivate idx
+
+note over Operator, db
+  Any change, even to one file, means running the whole thing again:
+  the index is rebuilt from scratch and is empty while it fills up.
+end note
+@enduml
